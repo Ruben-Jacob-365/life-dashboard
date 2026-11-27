@@ -19,6 +19,48 @@ export interface ScheduleItem {
   instant: string
 }
 
+export function weeklyTaskInsights(tasks: TaskWithSubtasks[], settings: Settings, now: string) {
+  const today = localDate(settings.timezone, now)
+  const start = startOfWeek(today, settings.weekStartsOn)
+  const completed = tasks.filter((task) => {
+    if (task.deleted || task.status !== 'completed' || !task.completedAt) return false
+    const date = localDate(settings.timezone, task.completedAt)
+    return date >= start && date <= today
+  })
+  const tags = new Map<string, { id: string; name: string; count: number }>()
+  let untagged = 0
+  for (const task of completed) {
+    if (!task.tagIds.length) {
+      untagged++
+      continue
+    }
+    task.tagIds.forEach((id, index) => {
+      const current = tags.get(id)
+      if (current) current.count++
+      else tags.set(id, { id, name: task.tags[index]!, count: 1 })
+    })
+  }
+  const tagCounts = [...tags.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+  return { completed, tagCounts, untagged }
+}
+
+export function overdueAging(tasks: TaskWithSubtasks[], settings: Settings, now: string) {
+  const today = Temporal.PlainDate.from(localDate(settings.timezone, now))
+  const buckets = [
+    { label: 'Today', count: 0 },
+    { label: '1–3 days', count: 0 },
+    { label: '4–7 days', count: 0 },
+    { label: '8+ days', count: 0 },
+  ]
+  for (const task of tasks) {
+    if (task.deleted || !isOverdue(task, settings.timezone, now)) continue
+    const due = Temporal.PlainDate.from(displayedDue(task, settings.timezone).date)
+    const days = due.until(today, { largestUnit: 'day' }).days
+    buckets[days === 0 ? 0 : days <= 3 ? 1 : days <= 7 ? 2 : 3]!.count++
+  }
+  return buckets
+}
+
 export function dashboardData(tasks: TaskWithSubtasks[], habits: HabitView[], settings: Settings, now: string) {
   const today = localDate(settings.timezone, now)
   const end = addDays(today, 6)

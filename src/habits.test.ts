@@ -30,6 +30,7 @@ describe('habit persistence and scheduling', () => {
       upgrade(db) {
         db.createObjectStore('settings', { keyPath: 'id' })
         db.createObjectStore('tasks', { keyPath: 'id' })
+        db.createObjectStore('taskSeries', { keyPath: 'id' })
       },
     })
     await old.put('settings', settings)

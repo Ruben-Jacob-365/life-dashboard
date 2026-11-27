@@ -75,7 +75,7 @@ migration and backup validation. Indexes below are logical requirements; the
 physical IndexedDB key paths and compound indexes are finalized with the
 repository implementation.
 
-The application implements database version 5. In the actual schema, one-time tasks and
+The application implements database version 6. In the actual schema, one-time tasks and
 individual recurring occurrences share the `tasks` store, with separate
 `taskSeries` versions and `subtasks`, `categories` and `tags` stores. Occurrence
 keys are unique within each series version; a shared root and explicit
@@ -225,7 +225,11 @@ Analytics groups currently completed task occurrences by completion timestamp:
 the last seven days, eight configured weeks and six months. Reopening or
 deleting a task removes it from these counts because the database does not
 retain a separate task completion event history. The completed total is
-all-time; the pending total uses the actionable seven-day definition above.
+for the current configured week; the pending total uses the actionable
+seven-day definition above. The weekly tag breakdown counts a completed task
+once per tag, with a separate untagged count. Overdue aging groups currently
+overdue tasks by local calendar days and does not claim to show historical
+overdue trends.
 Habit activity counts completed daily records including archived history;
 consistency and streaks reuse the habit period calculations. The current week
 and month are partial. Recurring instances count individually, not templates.

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openDatabase, type Settings } from './database'
 import type { HabitView } from './habit-types'
 import { createHabit, listHabitViews, setHabitProgress } from './habits'
-import { activityBuckets, dashboardData } from './insights'
+import { activityBuckets, dashboardData, overdueAging, weeklyTaskInsights } from './insights'
 import { createTask, listTasks, reconcileTasks, updateTask } from './tasks'
 import type { TaskWithSubtasks } from './task-types'
 
@@ -77,6 +77,40 @@ describe('dashboard and analytics', () => {
     expect(result.weeks.at(-2)?.tasks).toBe(1)
     expect(result.months.at(-1)).toMatchObject({ start: '2026-11-01', end: '2026-11-28', tasks: 2 })
     expect(activityBuckets(records, [], { ...settings, weekStartsOn: 'sunday' }, now).weeks.at(-1)?.start).toBe('2026-11-22')
+  })
+
+  it('counts completed tasks by tag within the current local week', () => {
+    const records = [
+      task({ id: 'multi', status: 'completed', completedAt: '2026-11-27T18:35:00Z', tagIds: ['work', 'home'], tags: ['Work', 'Home'] }),
+      task({ id: 'work', status: 'completed', completedAt: '2026-11-23T00:00:00Z', tagIds: ['work'], tags: ['work'] }),
+      task({ id: 'untagged', status: 'completed', completedAt: now }),
+      task({ id: 'prior', status: 'completed', completedAt: '2026-11-22T12:00:00Z', tagIds: ['old'], tags: ['Old'] }),
+      task({ id: 'future', status: 'completed', completedAt: '2026-11-29T12:00:00Z' }),
+      task({ id: 'deleted', status: 'completed', completedAt: now, deleted: true }),
+      task({ id: 'reopened', status: 'todo' }),
+    ]
+    const result = weeklyTaskInsights(records, settings, now)
+    expect(result.completed.map((item) => item.id)).toEqual(['multi', 'work', 'untagged'])
+    expect(result.tagCounts).toEqual([{ id: 'work', name: 'Work', count: 2 }, { id: 'home', name: 'Home', count: 1 }])
+    expect(result.untagged).toBe(1)
+    expect(weeklyTaskInsights(records, { ...settings, weekStartsOn: 'sunday' }, now).completed.map((item) => item.id))
+      .toContain('prior')
+  })
+
+  it('groups currently overdue tasks by local calendar days without counting future or completed tasks', () => {
+    const records = [
+      task({ id: 'today', dueDate: '2026-11-27', dueTime: '18:40', timezone: 'UTC' }),
+      task({ id: 'one', dueDate: '2026-11-27' }), task({ id: 'three', dueDate: '2026-11-25' }),
+      task({ id: 'four', dueDate: '2026-11-24' }), task({ id: 'seven', dueDate: '2026-11-21' }),
+      task({ id: 'eight', dueDate: '2026-11-20' }),
+      task({ id: 'today-date-only', dueDate: '2026-11-28' }), task({ id: 'undated' }),
+      task({ id: 'deleted', dueDate: '2026-11-20', deleted: true }),
+      task({ id: 'completed', dueDate: '2026-11-20', status: 'completed', completedAt: now }),
+    ]
+    expect(overdueAging(records, settings, now)).toEqual([
+      { label: 'Today', count: 1 }, { label: '1–3 days', count: 2 },
+      { label: '4–7 days', count: 2 }, { label: '8+ days', count: 1 },
+    ])
   })
 
   it('updates insights from persistent task and habit records, including reopening a recurring occurrence', async () => {

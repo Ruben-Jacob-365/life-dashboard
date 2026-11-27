@@ -36,3 +36,10 @@ Status: **implemented locally; awaiting deployed-site verification**.
 - The GitHub workflow and live Pages URL have not been run or verified. Follow
   the deployment instructions in the README and confirm the live site works
   before Phase 2.
+
+## Iteration 2: local network development
+
+- Configured the Vite development server to listen on network interfaces so
+  the app can be opened from another device on the same network.
+- Validation: confirmed the server listened on all IPv4 interfaces and served
+  the app through the computer's LAN address; all three existing tests passed.

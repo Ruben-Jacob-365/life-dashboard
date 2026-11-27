@@ -21,6 +21,18 @@ export interface SubtaskDraft {
   completed: boolean
 }
 
+export interface TaskReminder {
+  scheduledAt: string
+  state: 'pending' | 'dismissed'
+  notifiedAt: string | null
+}
+
+export interface TaskReminderInput {
+  date: string
+  time: string
+  timezone: string
+}
+
 export interface TaskRecord {
   id: string
   title: string
@@ -45,6 +57,7 @@ export interface TaskRecord {
   scheduledTimezone?: string
   overridden: boolean
   deleted: boolean
+  reminder?: TaskReminder
 }
 
 export interface SubtaskRecord extends SubtaskDraft {

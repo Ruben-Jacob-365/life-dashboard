@@ -1,7 +1,7 @@
 # Life Dashboard
 
 A private, local-first personal dashboard. The app includes the foundation and
-task management. Reminders, events, habits, analytics and backup are not
+task management with optional task reminders. Events, habits, analytics and backup are not
 implemented yet.
 See [architecture.md](architecture.md) and [progress.md](progress.md).
 
@@ -21,6 +21,15 @@ to change future occurrences while preserving earlier and individually edited
 ones. The delete menu offers occurrence, future and entire-series scopes.
 Recurring tasks show missed occurrences and the next 90 days, with at least
 one upcoming occurrence where possible.
+
+Use the bell in the task editor to set a reminder date and time independent of
+the due date. For a recurring task, edit an individual occurrence to set its
+reminder. Due reminders appear in the app until dismissed or snoozed; completing
+the task dismisses its reminder. Enable browser notifications when prompted in
+the app. Notifications require HTTPS or localhost and browser permission.
+This serverless PWA cannot reliably alert while closed, asleep or suspended;
+missed reminders appear when the app is opened again. Reminders are stored as
+instants and keep the same instant if the configured time zone changes.
 
 Timed tasks use the configured time zone. A date-only task becomes overdue
 after its local day ends; a timed task becomes overdue after its due instant.

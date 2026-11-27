@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Temporal } from '@js-temporal/polyfill'
 import { Icon, type IconName } from './Icon'
 import { newId } from './ids'
 import { addDays, displayedDue, localDate } from './task-date'
 import { normalizeName, seriesDraftAt } from './tasks'
-import type { NamedValue, TaskDraft, TaskFrequency, TaskSeries, TaskWithSubtasks } from './task-types'
+import type { NamedValue, TaskDraft, TaskFrequency, TaskReminderInput, TaskSeries, TaskWithSubtasks } from './task-types'
 
 export type TaskEditorTarget =
   | { kind: 'new' }
   | { kind: 'task'; task: TaskWithSubtasks }
   | { kind: 'future'; series: TaskSeries; date: string }
 
-type Panel = 'date' | 'priority' | 'tags' | 'repeat' | 'description' | 'subtasks' | 'status'
+type Panel = 'date' | 'reminder' | 'priority' | 'tags' | 'repeat' | 'description' | 'subtasks' | 'status'
 
 const tools: { id: Panel; label: string; icon: IconName }[] = [
   { id: 'date', label: 'Due date', icon: 'calendar' },
+  { id: 'reminder', label: 'Reminder', icon: 'reminders' },
   { id: 'priority', label: 'Priority', icon: 'flag' },
   { id: 'tags', label: 'Tags', icon: 'tag' },
   { id: 'repeat', label: 'Repeat', icon: 'repeat' },
@@ -42,7 +44,7 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
   error: string
   onClearError: () => void
   onCancel: () => void
-  onSubmit: (draft: TaskDraft, frequency: TaskFrequency | null) => Promise<void>
+  onSubmit: (draft: TaskDraft, frequency: TaskFrequency | null, reminder: TaskReminderInput | null | undefined) => Promise<void>
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleInput = useRef<HTMLInputElement>(null)
@@ -51,6 +53,13 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
   const [frequency, setFrequency] = useState<TaskFrequency | 'none'>(editor.kind === 'future' ? editor.series.frequency : 'none')
   const [subtaskTitle, setSubtaskTitle] = useState('')
   const [panel, setPanel] = useState<Panel>()
+  const initialReminder = useRef((() => {
+    if (editor.kind !== 'task' || !editor.task.reminder) return { date: '', time: '' }
+    const local = Temporal.Instant.from(editor.task.reminder.scheduledAt).toZonedDateTimeISO(timezone)
+    return { date: local.toPlainDate().toString(), time: local.toPlainTime().toString({ smallestUnit: 'minute' }) }
+  })())
+  const [reminderDate, setReminderDate] = useState(initialReminder.current.date)
+  const [reminderTime, setReminderTime] = useState(initialReminder.current.time)
 
   useEffect(() => {
     const element = dialog.current
@@ -66,7 +75,9 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    void onSubmit({ ...draft, tags: tagsText.split(',').map((tag) => tag.trim()).filter(Boolean) }, frequency === 'none' ? null : frequency)
+    const changed = reminderDate !== initialReminder.current.date || reminderTime !== initialReminder.current.time
+    const reminder = !changed ? undefined : !reminderDate && !reminderTime ? null : { date: reminderDate, time: reminderTime, timezone }
+    void onSubmit({ ...draft, tags: tagsText.split(',').map((tag) => tag.trim()).filter(Boolean) }, frequency === 'none' ? null : frequency, reminder)
   }
 
   function addSubtask() {
@@ -78,7 +89,7 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
 
   const heading = editor.kind === 'new' ? 'New task' : editor.kind === 'future' ? 'Edit future schedule' : 'Edit task'
   const selected: Record<Panel, boolean> = {
-    date: !!draft.dueDate, priority: draft.priority !== 'medium', tags: !!tagsText.trim(),
+    date: !!draft.dueDate, reminder: !!reminderDate || !!reminderTime, priority: draft.priority !== 'medium', tags: !!tagsText.trim(),
     repeat: frequency !== 'none', description: !!draft.description,
     subtasks: draft.subtasks.length > 0, status: draft.status !== 'todo',
   }
@@ -114,6 +125,16 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
               <label>Time <span>optional</span><input type="time" value={draft.dueTime} onChange={(event) => setDraft({ ...draft, dueTime: event.target.value })} /></label>
             </div>
             <p className="quick-help">Times use {timezone}. Daylight-saving gaps move forward; repeated times use the earlier instant.</p>
+          </>}
+          {panel === 'reminder' && <>
+            <div className="quick-panel-title">Task reminder</div>
+            <div className="quick-field-row">
+              <label>Reminder date<input type="date" value={reminderDate} onChange={(event) => setReminderDate(event.target.value)} /></label>
+              <label>Reminder time<input type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} /></label>
+            </div>
+            <button type="button" className="quick-small-button" onClick={() => { setReminderDate(''); setReminderTime('') }}>Remove reminder</button>
+            <p className="quick-help">Uses {timezone}. Alerts work while the app is open; missed reminders appear when you return. For recurring tasks, set a reminder on an individual occurrence.</p>
+            {editor.kind === 'task' && editor.task.reminder?.state === 'dismissed' && <p className="quick-help">This reminder was dismissed. Change its date or time to set a new one.</p>}
           </>}
           {panel === 'priority' && <>
             <div className="quick-panel-title">Priority</div>
@@ -172,6 +193,7 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
         </div>}
         <div className="quick-summary">
           {draft.dueDate && <span><Icon name="calendar" />{draft.dueDate}{draft.dueTime && ` · ${draft.dueTime}`}</span>}
+          {reminderDate && reminderTime && <span><Icon name="reminders" />{reminderDate} · {reminderTime}</span>}
           {draft.priority !== 'medium' && <span><Icon name="flag" />{draft.priority}</span>}
           {tagsText.trim() && <span><Icon name="tag" />{tagsText}</span>}
           {frequency !== 'none' && <span><Icon name="repeat" />{frequency}</span>}
@@ -179,7 +201,7 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
         </div>
         <div className="quick-footer">
           <div className="quick-tools" aria-label="Optional task details">
-            {tools.filter((tool) => !(tool.id === 'repeat' && editor.kind === 'task')).map((tool) =>
+            {tools.filter((tool) => !(tool.id === 'repeat' && editor.kind === 'task') && !(tool.id === 'reminder' && editor.kind === 'future')).map((tool) =>
               <button key={tool.id} type="button" title={tool.label} aria-label={tool.label} aria-expanded={panel === tool.id}
                 className={`quick-tool${panel === tool.id ? ' active' : ''}${selected[tool.id] ? ' selected' : ''}`}
                 onClick={() => setPanel(panel === tool.id ? undefined : tool.id)}><Icon name={tool.icon} /></button>)}

@@ -1,8 +1,9 @@
 import type { Database, Settings } from './database'
 import { isValidTimezone } from './database'
 import { newId } from './ids'
+import { Temporal } from '@js-temporal/polyfill'
 import { addDays, displayedDue, isFutureTask, isOverdue, localDate, nextOccurrence, validDate, validTime } from './task-date'
-import type { NamedValue, SubtaskDraft, TaskDraft, TaskFrequency, TaskRecord, TaskSeries, TaskWithSubtasks } from './task-types'
+import type { NamedValue, SubtaskDraft, TaskDraft, TaskFrequency, TaskRecord, TaskReminder, TaskReminderInput, TaskSeries, TaskWithSubtasks } from './task-types'
 
 const BATCH_SIZE = 200
 const FUTURE_DAYS = 90
@@ -49,6 +50,15 @@ function freshSubtasks(items: SubtaskDraft[]): SubtaskDraft[] {
   return items.map(({ title }) => ({ id: newId(), title, completed: false }))
 }
 
+function reminderFromInput(input: TaskReminderInput): TaskReminder {
+  if (!validDate(input.date) || !input.time || !validTime(input.time) || !isValidTimezone(input.timezone)) {
+    throw new Error('Choose a valid reminder date and time.')
+  }
+  const scheduledAt = Temporal.PlainDateTime.from(`${input.date}T${input.time}`)
+    .toZonedDateTime(input.timezone, { disambiguation: 'compatible' }).toInstant().toString()
+  return { scheduledAt, state: 'pending', notifiedAt: null }
+}
+
 export function seriesDraftAt(series: TaskSeries, date: string): TaskDraft {
   let draft = { ...series.template, dueDate: date, status: 'todo' as const }
   for (const conversion of series.wallConversions ?? []) {
@@ -58,10 +68,13 @@ export function seriesDraftAt(series: TaskSeries, date: string): TaskDraft {
   return draft
 }
 
-export async function createTask(db: Database, input: TaskDraft, frequency: TaskFrequency | null, now = new Date().toISOString()): Promise<void> {
+export async function createTask(db: Database, input: TaskDraft, frequency: TaskFrequency | null, now = new Date().toISOString(), reminder?: TaskReminderInput | null): Promise<void> {
   const draft = cleanDraft(input)
   if (frequency && !['daily', 'weekly', 'monthly'].includes(frequency)) throw new Error('Invalid recurrence.')
   if (frequency && !draft.dueDate) throw new Error('Choose a due date for a recurring task.')
+  if (frequency && reminder) throw new Error('Set reminders on individual recurring occurrences after creating the series.')
+  if (reminder && draft.status === 'completed') throw new Error('Reopen the task before setting a reminder.')
+  const alert = reminder ? reminderFromInput(reminder) : undefined
   const tx = db.transaction(['tasks', 'taskSeries', 'subtasks', 'categories', 'tags'], 'readwrite')
   const named = names(draft)
   if (named.category) await tx.objectStore('categories').put(named.category)
@@ -75,6 +88,7 @@ export async function createTask(db: Database, input: TaskDraft, frequency: Task
     await tx.objectStore('taskSeries').add(series)
   } else {
     const task = record(draft, newId(), now)
+    if (alert) task.reminder = alert
     await tx.objectStore('tasks').add(task)
     for (const [position, subtask] of draft.subtasks.entries()) {
       await tx.objectStore('subtasks').add({ ...subtask, taskId: task.id, position })
@@ -157,8 +171,10 @@ export async function taskSuggestions(db: Database): Promise<{ categories: Named
   return { categories, tags }
 }
 
-export async function updateTask(db: Database, id: string, input: TaskDraft, now = new Date().toISOString()): Promise<void> {
+export async function updateTask(db: Database, id: string, input: TaskDraft, now = new Date().toISOString(), reminder?: TaskReminderInput | null): Promise<void> {
   const draft = cleanDraft(input)
+  if (reminder && draft.status === 'completed') throw new Error('Reopen the task before setting a reminder.')
+  const alert = reminder ? reminderFromInput(reminder) : undefined
   const tx = db.transaction(['tasks', 'subtasks', 'categories', 'tags'], 'readwrite')
   const tasks = tx.objectStore('tasks')
   const old = await tasks.get(id)
@@ -174,6 +190,9 @@ export async function updateTask(db: Database, id: string, input: TaskDraft, now
     completedAt: draft.status === 'completed' ? old.completedAt ?? now : null,
     overridden: !!old.rootId || old.overridden,
   }
+  if (reminder === null) delete updated.reminder
+  else if (alert) updated.reminder = alert
+  if (draft.status === 'completed' && updated.reminder) updated.reminder = { ...updated.reminder, state: 'dismissed' }
   await tasks.put(updated)
   const subtaskStore = tx.objectStore('subtasks')
   const oldSubtasks = await subtaskStore.index('by-task').getAllKeys(id)

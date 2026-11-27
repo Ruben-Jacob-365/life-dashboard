@@ -171,9 +171,9 @@ export function TasksPage({ db, settings }: { db: Database; settings: Settings }
           key={editor.kind === 'task' ? editor.task.id : editor.kind === 'future' ? editor.series.id : 'new'}
           editor={editor} timezone={settings.timezone} suggestions={suggestions} busy={busy} error={error} onClearError={() => setError('')}
           onCancel={() => { setEditor(undefined); setError('') }}
-          onSubmit={(draft, frequency) => perform(async () => {
-            if (editor.kind === 'new') await createTask(db, draft, frequency)
-            else if (editor.kind === 'task') await updateTask(db, editor.task.id, draft)
+          onSubmit={(draft, frequency, reminder) => perform(async () => {
+            if (editor.kind === 'new') await createTask(db, draft, frequency, new Date().toISOString(), reminder)
+            else if (editor.kind === 'task') await updateTask(db, editor.task.id, draft, new Date().toISOString(), reminder)
             else {
               if (!frequency) throw new Error('Choose a recurrence.')
               await editFutureSeries(db, editor.series.rootId, draft, frequency)
@@ -238,6 +238,7 @@ export function TasksPage({ db, settings }: { db: Database; settings: Settings }
                       <div className="task-meta">
                         {task.status !== 'todo' && <span>{statusNames[task.status]}</span>}
                         {task.rootId && <span><Icon name="repeat" />Recurring</span>}
+                        {task.reminder?.state === 'pending' && <span><Icon name="reminders" />Reminder set</span>}
                         {task.tags.map((tag) => <button type="button" className="tag-label" key={normalizeName(tag)}
                           aria-label={`Filter by tag ${tag}`} onClick={() => {
                             setSelectedTag({ id: normalizeName(tag), name: tag })

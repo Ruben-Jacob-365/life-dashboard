@@ -97,6 +97,12 @@ textarea { resize: vertical; }
 .primary-add { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .primary-add svg { width: 17px; height: 17px; }
 .task-error { margin-top: 24px; }
+.task-alerts { margin-bottom: 20px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--soft); color: var(--text); font-size: 12px; }
+.task-alerts:empty { display: none; }
+.task-alerts p { margin: 0 0 8px; line-height: 1.5; }
+.task-alerts button { border: 0; padding: 4px 6px; background: transparent; color: var(--accent); font-size: 12px; font-weight: 700; }
+.task-alert-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.task-alert-row span { flex: 1; min-width: 120px; overflow-wrap: anywhere; }
 .quick-add-trigger { width: 100%; margin-top: 34px; padding: 12px 14px; display: flex; align-items: center; gap: 11px; text-align: left; border: 1px dashed #d7d5f0; border-radius: 10px; color: var(--muted); background: var(--background); font-size: 13px; }
 .quick-add-trigger:hover { border-color: var(--accent); background: var(--soft); }
 .quick-add-plus { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 7px; background: var(--soft); color: var(--accent); }

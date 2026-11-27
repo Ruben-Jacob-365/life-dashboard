@@ -5,8 +5,8 @@
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Foundation, IndexedDB, navigation, PWA and GitHub Pages | Complete; user confirmed the live deployment works. |
-| 2 | Task management | Implemented and tested locally; this iteration has not yet been deployed. |
-| 3 | Reminders and notifications | Not started. |
+| 2 | Task management | Complete; user confirmed the live deployment works. |
+| 3 | Task reminders and notifications | Implemented and tested locally; not deployed. |
 | 4 | Events and calendar | Not started. |
 | 5 | Habit tracking and history | Not started. |
 | 6 | Dashboard and analytics | Not started. |
@@ -14,18 +14,12 @@
 
 ## Handoff: what to do next
 
-1. Deploy the latest changes using the
-   [deployment instructions](README.md#deploy-to-github-pages) if desired.
-   The user confirmed the earlier Phase 1 deployment works; the Phase 2 changes
-   have been verified locally but not deployed by this iteration.
-2. Next is Phase 3: implement reminders, optional task/event references,
-   recurring occurrences, in-app scheduling, notification permission and
-   delivery, missed-reminder recovery, snooze and dismiss.
-3. Use versioned migrations and test recurring uniqueness, linked reminders,
-   permission denial, missed reminders and multi-tab delivery claims. A static
-   PWA cannot guarantee notification delivery when closed; preserve missed
-   reminders and make this limitation clear. See [architecture.md](architecture.md).
-4. Update this overview and record each iteration's changes, tests, limitations
+1. Deploy the latest task-reminder changes if desired. The user chose
+   task-attached reminders, not a separate reminders section.
+2. Next is Phase 4: events and calendar. A static PWA cannot guarantee
+   notification delivery when closed; missed task reminders remain visible.
+   See [architecture.md](architecture.md).
+3. Update this overview and record each iteration's changes, tests, limitations
    and next step before moving to another phase.
 
 IndexedDB version 4 currently holds settings, tasks, task series, subtasks,
@@ -93,8 +87,8 @@ Status: **complete; live deployment confirmed by the user**.
   reload, recurring schedule changes and deletion, cross-tab updates, mobile
   layout and task creation over an insecure LAN origin.
 - Limitations: recurring lists use the rolling horizon described in the README;
-  other modules and backup/restore remain unimplemented. These changes have
-  not been pushed or verified on GitHub Pages.
+  other modules and backup/restore remain unimplemented. At this iteration,
+  changes had not yet been pushed or verified on GitHub Pages.
 
 ## Iteration 5: interface redesign and quick add
 
@@ -109,7 +103,7 @@ Status: **complete; live deployment confirmed by the user**.
   checks covered title-only creation and reload, optional details, recurrence
   validation, editing and deleting, mobile layout, dark theme and keyboard
   focus/escape behavior.
-- Phase 3 remains next; this redesign has not been deployed.
+- Phase 3 remained next; this redesign had not yet been deployed.
 
 ## Iteration 6: task list refinement
 
@@ -120,7 +114,7 @@ Status: **complete; live deployment confirmed by the user**.
 - Validation: 21 automated tests and the production build passed. An isolated
   browser preview verified completion, reopening, filtering, reload
   persistence and the mobile layout.
-- Phase 3 remains next; this iteration has not been deployed.
+- Phase 3 remained next; this iteration had not yet been deployed.
 
 ## Iteration 7: tag filtering
 
@@ -133,4 +127,25 @@ Status: **complete; live deployment confirmed by the user**.
 - Validation: 23 automated tests and the production build passed. An isolated
   browser preview checked tag creation and reuse, filtering, completed tasks,
   reload persistence and mobile layout.
-- Phase 3 remains next; this iteration has not been deployed.
+- Phase 3 remains next. The user subsequently confirmed the deployment works.
+
+## Iteration 8: deployment handoff
+
+- The user confirmed the latest deployment works. Updated the phase overview
+  and handoff to reflect that Phase 2 is deployed and Phase 3 is next.
+- Validation: documentation-only update; no tests run.
+
+## Iteration 9: task reminders
+
+- Added optional reminders directly to tasks, with individual reminders for
+  recurring occurrences. Removed the separate Reminders navigation item.
+- Added app-open notifications, missed-reminder recovery, ten-minute snooze
+  and dismissal. Completing a task dismisses its reminder. Reminder instants
+  stay fixed when the configured time zone changes.
+- Stored optional reminder state on existing task records without a database
+  migration. Notifications require permission and HTTPS or localhost; closed,
+  sleeping or suspended apps cannot reliably alert.
+- Validation: 28 automated tests and the production build passed. An isolated
+  browser preview checked a missed reminder across reload, snooze, blocked
+  notifications and removal of the Reminders navigation item. Changes are not
+  yet deployed.

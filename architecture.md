@@ -5,8 +5,8 @@ Status: **approved**. The design describes the intended application; see
 
 ## 1. Goals and boundaries
 
-Life Dashboard is a private, single-user, local-first web application for tasks,
-reminders, events and habits. It will use Vite, TypeScript, IndexedDB, a PWA
+Life Dashboard is a private, single-user, local-first web application for tasks
+with optional reminders, events and habits. It will use Vite, TypeScript, IndexedDB, a PWA
 service worker and static deployment to GitHub Pages. There is no account,
 server, hosted database or automatic cross-device synchronization. Dashboard
 and analytics data must come from persisted records, never sample data.
@@ -37,7 +37,7 @@ and [MDN Periodic Background Synchronization API](https://developer.mozilla.org/
 
 ## 2. Application structure
 
-- **Presentation:** responsive page components for Dashboard, Tasks, Reminders,
+- **Presentation:** responsive page components for Dashboard, Tasks,
   Calendar / Events, Habits, Analytics and Settings; shared forms, dialogs,
   calendar and chart components. Light/dark mode and keyboard accessibility are
   first-class requirements.
@@ -85,6 +85,12 @@ display snapshots. Task category fields and dictionary entries remain stored
 for compatibility, but the task interface uses tags instead. The task-related rows below describe logical entities, not
 additional physical stores. Other modules remain proposed.
 
+The user chose task-attached reminders instead of a separate reminder module.
+An optional reminder is stored on the individual task record as an instant,
+pending/dismissed state and notification-attempt marker. This optional field
+does not require a database version change. Recurring occurrences may have
+individual reminders; they are not generated from the series template.
+
 | Store | Key fields | Relationships / indexes |
 | --- | --- | --- |
 | `settings` | singleton ID, IANA timezone, theme, notification preferences | One local configuration per database. |
@@ -96,8 +102,6 @@ additional physical stores. Other modules remain proposed.
 | `taskOccurrenceSubtasks` | ID, task occurrence ID, title snapshot, completed, position | Index occurrence ID; delete with their occurrence. |
 | `events` | ID, title, description, start/end local date/time, all-day flag, location, category ID, recurrence series ID, timestamps | Index date range and category. A non-recurring event is its own record. |
 | `eventOccurrences` | ID, series ID, occurrence key, start/end and display-field snapshots, cancellation or override state | Unique `(series ID, occurrence key)`; indexes for range queries. |
-| `reminders` | ID, title, description, scheduled local date/time, optional link type and ID, recurrence series ID, timestamps | Optional link is either a task or an event, never both. Index scheduled time and link. |
-| `reminderOccurrences` | ID, reminder or series ID, occurrence key, scheduled instant and content/link snapshots, state, snoozed-until instant, dismissal time, delivery metadata | Unique `(reminder ID, occurrence key)`; index state and effective due time. One-time reminders also have an occurrence so missed, snoozed and dismissed states persist. |
 | `habits` | ID, name, description, active/paused/archived state, current schedule version, timestamps | Index state; archiving does not delete history. |
 | `habitOccurrences` | ID, habit ID, schedule version, occurrence key, period boundaries, target and display snapshots, progress, completion time | Unique `(habit ID, occurrence key)`; index habit and period. Incomplete occurrences are retained as well as completed ones. |
 | `habitCompletionRecords` | ID, habit occurrence ID, completed amount, recorded time | Index occurrence ID; transactionally update its progress. Records are separate from the habit and permit corrections without overwriting other occurrences. |
@@ -110,9 +114,8 @@ Timed and recurring tasks require a due date.
 
 Logical foreign keys are enforced by application services because IndexedDB
 does not enforce them. Creating, editing or deleting related records uses
-transactions. Deleting a task or event unlinks associated reminders while
-retaining them and their history; deleting a reminder deletes its occurrences
-only after confirmation. Deleting a recurring item offers an explicit scope:
+transactions. Deleting a task also deletes its attached reminder; completing
+it dismisses the reminder. Deleting a recurring item offers an explicit scope:
 one occurrence, this and future occurrences, or the entire series including
 history, with a clear warning for destructive choices. Removing a category or
 tag unassigns it without deleting the items.
@@ -121,7 +124,7 @@ tag unassigns it without deleting the items.
 
 - A recurrence series is a template, not an already completed occurrence.
   Supported initial rules are daily, weekly and monthly for tasks; one-time or
-  recurring reminders and events use the same rule vocabulary. Events retain
+  recurring events use the same rule vocabulary. Events retain
   their own duration. A monthly rule anchored on a day missing from a month
   uses that month's last day and returns to the original anchor thereafter.
 - Occurrence keys identify the original scheduled local slot, not a snoozed
@@ -184,15 +187,14 @@ tag unassigns it without deleting the items.
 An in-app scheduler checks due occurrences while at least one app tab is open,
 and rechecks after startup, focus, resume and relevant writes. Permission is
 requested only after an explicit user action. A persisted delivery claim,
-acquired atomically across tabs, reduces duplicate notifications; stale claims
-must be recoverable after a crash. Browser delivery cannot be made exactly-once
-across crashes, permission changes or operating-system failures, so in-app
-state is authoritative and notification attempts and errors are recorded.
-Dismiss applies to the occurrence; snooze sets its next due instant without
-changing the original occurrence key. Subsequent recurring occurrences are
-independent. Notifications must not be treated as proof that the user saw
-them. Action support varies by browser, so snooze and dismiss are always
-available in the app.
+acquired atomically across tabs, reduces duplicate notifications. Failed
+notification attempts release the claim for retry; a crash after a claim may
+prevent a browser alert. The pending reminder remains visible in the app until
+dismissed or snoozed. Dismiss applies
+to the task; snooze moves its reminder ten minutes forward. Reminders on
+recurring occurrences are independent, and completed tasks dismiss their
+reminder. Reminders preserve their instant when the configured time zone changes.
+Notifications are not proof that the user saw them.
 
 ## 6. Dashboard and analytics
 
@@ -240,10 +242,10 @@ Stop after each phase for its tests and record results and deviations in
 2. **Tasks:** CRUD, categories/tags, subtasks, recurrence, overdue filters and
    sorting. Test recurring uniqueness, edit boundaries, date-only versus timed
    overdue behavior, deletion and refresh persistence.
-3. **Reminders:** CRUD, links, recurring occurrences, in-app scheduler,
+3. **Task reminders:** optional per-task alerts, an in-app scheduler,
    notification permission/delivery, missed recovery, snooze and dismiss.
-   Test closed-app recovery, permission denial, recurrence and multi-tab claims;
-   manually check supported browsers.
+   Test closed-app recovery, permission denial, individual recurring
+   occurrences and multi-tab claims; manually check supported browsers.
 4. **Events:** CRUD, all-day and recurring events, day/week/month calendar and
    dashboard-ready queries. Test overlap boundaries, timezone transitions and
    historical edits.

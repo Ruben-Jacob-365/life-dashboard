@@ -3,13 +3,13 @@ import { getOrCreateSettings, isValidTimezone, openDatabase, type Database, type
 import { displayedDue, isFutureTask } from './task-date'
 import { listTasks, saveSettingsWithTasks } from './tasks'
 import { TasksPage } from './TasksPage'
+import { TaskAlerts } from './TaskAlerts'
 import { Icon } from './Icon'
 import type { TaskWithSubtasks } from './task-types'
 
 const pages = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', phase: 6 },
   { id: 'tasks', label: 'Tasks', icon: 'tasks', phase: 2 },
-  { id: 'reminders', label: 'Reminders', icon: 'reminders', phase: 3 },
   { id: 'events', label: 'Calendar', icon: 'calendar', phase: 4 },
   { id: 'habits', label: 'Habits', icon: 'habits', phase: 5 },
   { id: 'analytics', label: 'Analytics', icon: 'analytics', phase: 6 },
@@ -132,6 +132,7 @@ export function App() {
         <div className="content">
           {error && <div role="alert" className="alert error">{error}</div>}
           {notice && <div role="status" className="alert success">{notice}<button className="close" onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
+          {db && <TaskAlerts db={db} />}
           {!settings && !error && <p role="status">Opening your local workspace…</p>}
           {settings && (
             page === 'settings' && db

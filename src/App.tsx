@@ -1,0 +1,222 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { getOrCreateSettings, isValidTimezone, openDatabase, saveSettings, type Database, type Settings } from './database'
+
+const pages = [
+  { id: 'dashboard', label: 'Dashboard', icon: '▦', phase: 6 },
+  { id: 'tasks', label: 'Tasks', icon: '☑', phase: 2 },
+  { id: 'reminders', label: 'Reminders', icon: '◷', phase: 3 },
+  { id: 'events', label: 'Calendar / Events', icon: '▤', phase: 4 },
+  { id: 'habits', label: 'Habits', icon: '◉', phase: 5 },
+  { id: 'analytics', label: 'Analytics', icon: '▥', phase: 6 },
+  { id: 'settings', label: 'Settings', icon: '⚙', phase: 1 },
+] as const
+
+type PageId = (typeof pages)[number]['id']
+
+function currentPage(): PageId {
+  const hash = window.location.hash.slice(1)
+  return pages.find((page) => page.id === hash)?.id ?? 'dashboard'
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'An unexpected error occurred.'
+}
+
+export function App() {
+  const [page, setPage] = useState<PageId>(currentPage)
+  const [db, setDb] = useState<Database>()
+  const [settings, setSettings] = useState<Settings>()
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    let active = true
+    let connection: Database | undefined
+    const channel = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('life-dashboard-settings')
+    const handleHash = () => setPage(currentPage())
+    window.addEventListener('hashchange', handleHash)
+
+    channel?.addEventListener('message', () => {
+      if (connection) {
+        getOrCreateSettings(connection).then((value) => {
+          if (active) setSettings(value)
+        }).catch((reason: unknown) => {
+          if (active) setError(`Could not refresh settings: ${errorMessage(reason)}`)
+        })
+      }
+    })
+
+    openDatabase(() => {
+      if (active) setError('The database needs another tab to close or refresh before it can continue.')
+    }).then(async (opened) => {
+      connection = opened
+      if (!active) {
+        opened.close()
+        return
+      }
+      const value = await getOrCreateSettings(opened)
+      if (active) {
+        setDb(opened)
+        setSettings(value)
+      } else {
+        opened.close()
+      }
+    }).catch((reason: unknown) => {
+      connection?.close()
+      if (active) setError(`Could not open local storage: ${errorMessage(reason)}`)
+    })
+
+    return () => {
+      active = false
+      connection?.close()
+      channel?.close()
+      window.removeEventListener('hashchange', handleHash)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (settings) document.documentElement.dataset.theme = settings.theme
+  }, [settings])
+
+  async function updateSettings(next: Settings) {
+    if (!db) return
+    try {
+      await saveSettings(db, next)
+      setSettings(next)
+      setError('')
+      setNotice('Settings saved on this device.')
+      if (typeof BroadcastChannel !== 'undefined') {
+        const channel = new BroadcastChannel('life-dashboard-settings')
+        channel.postMessage('changed')
+        channel.close()
+      }
+    } catch (reason) {
+      setError(`Could not save settings: ${errorMessage(reason)}`)
+    }
+  }
+
+  const selected = pages.find((item) => item.id === page)!
+  const date = settings && new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'full',
+    timeZone: settings.timezone,
+  }).format(new Date())
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <a className="brand" href="#dashboard">
+          <span className="brand-mark">L</span>
+          <span><strong>Life Dashboard</strong><small>YOUR PERSONAL SPACE</small></span>
+        </a>
+        <div className="nav-heading">WORKSPACE</div>
+        <nav className="navigation" aria-label="Main navigation">
+          {pages.map((item) => (
+            <a key={item.id} href={`#${item.id}`} className={page === item.id ? 'nav-link active' : 'nav-link'} aria-current={page === item.id ? 'page' : undefined}>
+              <span className="nav-icon" aria-hidden="true">{item.icon}</span>{item.label}
+            </a>
+          ))}
+        </nav>
+        <div className="sidebar-note"><span className="status-dot" /> Local to this browser<small>Your data stays on this device.</small></div>
+      </aside>
+
+      <main className="main">
+        <header className="topbar"><span>YOUR WORKSPACE <span className="breadcrumb">/ {selected.label.toUpperCase()}</span></span><span className="private-label">◌ &nbsp; Personal space</span></header>
+        <div className="content">
+          {error && <div role="alert" className="alert error">{error}</div>}
+          {notice && <div role="status" className="alert success">{notice}<button className="close" onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
+          {!settings && !error && <p role="status">Opening your local workspace…</p>}
+          {settings && (
+            page === 'settings'
+              ? <SettingsPage settings={settings} onSave={updateSettings} />
+              : <section>
+                  <div className="eyebrow">{page === 'dashboard' ? date : 'YOUR WORKSPACE'}</div>
+                  <h1>{page === 'dashboard' ? 'Welcome to your space.' : selected.label}</h1>
+                  <p className="subtitle">{page === 'dashboard' ? 'A little more clarity, one day at a time.' : `Your ${selected.label.toLowerCase()} will live here.`}</p>
+                  <div className="welcome-card">
+                    <div className="card-icon" aria-hidden="true">{selected.icon}</div>
+                    <div>
+                      <span className="pill">PHASE {selected.phase}</span>
+                      <h2>{page === 'dashboard' ? 'Your dashboard is taking shape' : `${selected.label} is coming soon`}</h2>
+                      <p>This section will be built and tested in phase {selected.phase}. There is no sample or placeholder activity data.</p>
+                      <a className="text-link" href="#settings">Explore your settings <span aria-hidden="true">→</span></a>
+                    </div>
+                  </div>
+                  <div className="foundation-note"><strong>A thoughtful foundation.</strong> The app shell, local storage and deployment setup come first. Your personal data features will follow in stages.</div>
+                </section>
+          )}
+        </div>
+      </main>
+    </div>
+  )
+}
+
+function SettingsPage({ settings, onSave }: { settings: Settings; onSave: (settings: Settings) => Promise<void> }) {
+  const [draft, setDraft] = useState(settings)
+  const [validation, setValidation] = useState('')
+  const [storageMessage, setStorageMessage] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => setDraft(settings), [settings])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const timezone = draft.timezone.trim()
+    if (!timezone || !isValidTimezone(timezone)) {
+      setValidation('Enter a valid IANA time zone, such as Asia/Kolkata.')
+      return
+    }
+    setValidation('')
+    setSaving(true)
+    try {
+      await onSave({ ...draft, timezone })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function requestPersistence() {
+    if (!navigator.storage?.persist) {
+      setStorageMessage('Persistent storage is not supported by this browser.')
+      return
+    }
+    try {
+      const granted = await navigator.storage.persist()
+      setStorageMessage(granted
+        ? 'Persistent storage was granted. Backups are still important.'
+        : 'Persistent storage was not granted; browser data can be removed.')
+    } catch (reason) {
+      setStorageMessage(`Could not request persistent storage: ${errorMessage(reason)}`)
+    }
+  }
+
+  return (
+    <section>
+      <div className="eyebrow">MAKE IT YOURS</div>
+      <h1>Settings</h1>
+      <p className="subtitle">A few preferences for your personal space.</p>
+      <form className="settings-card" onSubmit={submit}>
+        <h2>Preferences</h2>
+        <p>These settings are stored in this browser on this device.</p>
+        <label htmlFor="timezone">Time zone</label>
+        <input id="timezone" value={draft.timezone} onChange={(event) => setDraft({ ...draft, timezone: event.target.value })} aria-describedby="timezone-help" />
+        <small id="timezone-help">Use an IANA time zone, for example Asia/Kolkata or America/New_York.</small>
+        {validation && <p role="alert" className="validation">{validation}</p>}
+        <label htmlFor="theme">Appearance</label>
+        <select id="theme" value={draft.theme} onChange={(event) => setDraft({ ...draft, theme: event.target.value as Settings['theme'] })}>
+          <option value="light">Light</option><option value="dark">Dark</option>
+        </select>
+        <label htmlFor="week">Week starts on</label>
+        <select id="week" value={draft.weekStartsOn} onChange={(event) => setDraft({ ...draft, weekStartsOn: event.target.value as Settings['weekStartsOn'] })}>
+          <option value="monday">Monday</option><option value="sunday">Sunday</option>
+        </select>
+        <button className="button" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save preferences'}</button>
+      </form>
+      <div className="settings-card storage-card">
+        <h2>Browser storage</h2>
+        <p>Your data is not synced or encrypted. Clearing browser data may delete it. Export and backup will be added in a later phase.</p>
+        <button className="button secondary" onClick={requestPersistence}>Request persistent storage</button>
+        {storageMessage && <p role="status">{storageMessage}</p>}
+      </div>
+    </section>
+  )
+}

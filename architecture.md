@@ -6,7 +6,7 @@ Status: **approved**. The design describes the intended application; see
 ## 1. Goals and boundaries
 
 Life Dashboard is a private, single-user, local-first web application for tasks
-with optional reminders, events and habits. It will use Vite, TypeScript, IndexedDB, a PWA
+with optional reminders and habits. It will use Vite, TypeScript, IndexedDB, a PWA
 service worker and static deployment to GitHub Pages. There is no account,
 server, hosted database or automatic cross-device synchronization. Dashboard
 and analytics data must come from persisted records, never sample data.
@@ -38,7 +38,7 @@ and [MDN Periodic Background Synchronization API](https://developer.mozilla.org/
 ## 2. Application structure
 
 - **Presentation:** responsive page components for Dashboard, Tasks,
-  Calendar / Events, Habits, Analytics and Settings; shared forms, dialogs,
+  Calendar, Habits, Analytics and Settings; shared forms, dialogs,
   calendar and chart components. Light/dark mode and keyboard accessibility are
   first-class requirements.
 - **Domain:** typed entities, validation, timezone-aware date operations,
@@ -90,22 +90,23 @@ An optional reminder is stored on the individual task record as an instant,
 pending/dismissed state and notification-attempt marker. This optional field
 does not require a database version change. Recurring occurrences may have
 individual reminders; they are not generated from the series template.
+The user also chose a calendar of tasks instead of a separate event entity.
+Month, week and day views count unfinished tasks by displayed due date, not
+occupied hours. Completed tasks stay visible and undated tasks are excluded.
 
 | Store | Key fields | Relationships / indexes |
 | --- | --- | --- |
 | `settings` | singleton ID, IANA timezone, theme, notification preferences | One local configuration per database. |
-| `categories` | ID, name, optional color, scope | Optional references from tasks and events; unique name within scope. |
+| `categories` | ID, name, optional color, scope | Legacy task references retained for compatibility. |
 | `tags` | ID, name | Reusable task tags; normalized names are unique. |
 | `tasks` | ID, title, description, due date, optional due time, priority, status, category ID, tag IDs, recurrence series ID, timestamps | Index status, due date, category and creation time. A non-recurring task is its own record. |
 | `subtasks` | ID, task ID, title, completed, position | Index task ID; delete with their parent task. |
 | `taskOccurrences` | ID, series ID, occurrence key, due date/time snapshot, title/description/priority/category/tag snapshots, status, completion time | Unique `(series ID, occurrence key)`; indexes by due date and status. Recurring task instances have independent state and subtasks. |
 | `taskOccurrenceSubtasks` | ID, task occurrence ID, title snapshot, completed, position | Index occurrence ID; delete with their occurrence. |
-| `events` | ID, title, description, start/end local date/time, all-day flag, location, category ID, recurrence series ID, timestamps | Index date range and category. A non-recurring event is its own record. |
-| `eventOccurrences` | ID, series ID, occurrence key, start/end and display-field snapshots, cancellation or override state | Unique `(series ID, occurrence key)`; indexes for range queries. |
 | `habits` | ID, name, description, active/paused/archived state, current schedule version, timestamps | Index state; archiving does not delete history. |
 | `habitOccurrences` | ID, habit ID, schedule version, occurrence key, period boundaries, target and display snapshots, progress, completion time | Unique `(habit ID, occurrence key)`; index habit and period. Incomplete occurrences are retained as well as completed ones. |
 | `habitCompletionRecords` | ID, habit occurrence ID, completed amount, recorded time | Index occurrence ID; transactionally update its progress. Records are separate from the habit and permit corrections without overwriting other occurrences. |
-| `recurrenceSeries` | ID, entity type and parent ID, active version, lifecycle state | One series belongs to one task, reminder or event. |
+| `recurrenceSeries` | ID, entity type and parent ID, active version, lifecycle state | Recurring task schedules are versioned. |
 | `scheduleVersions` | ID, owner type and ID, effective range, IANA zone, local start, frequency/interval, weekdays, monthly anchor and optional end/count | Versions are immutable once effective; index owner and effective range. Habit schedules use the same versioning principle. |
 
 Standalone tasks may have no due date, as confirmed for quick-add. Undated
@@ -123,18 +124,16 @@ tag unassigns it without deleting the items.
 ## 4. Scheduling and historical integrity
 
 - A recurrence series is a template, not an already completed occurrence.
-  Supported initial rules are daily, weekly and monthly for tasks; one-time or
-  recurring events use the same rule vocabulary. Events retain
-  their own duration. A monthly rule anchored on a day missing from a month
+  Supported rules are daily, weekly and monthly for tasks. A monthly rule anchored on a day missing from a month
   uses that month's last day and returns to the original anchor thereafter.
 - Occurrence keys identify the original scheduled local slot, not a snoozed
   time or edited display time. Expansion uses bounded date ranges, a unique
   compound key and atomic writes so repeated refreshes or multiple tabs do not
-  create duplicates. Range queries include events that start before the
-  requested window but overlap it.
+  create duplicates.
 - The task list materializes missed occurrences and a rolling 90-day horizon,
   plus an upcoming occurrence beyond that horizon when needed. It shows a
-  progress indicator for long reconciliation batches.
+  progress indicator for long reconciliation batches. The calendar extends
+  materialization through its displayed range, including a time-zone buffer.
 - Before a schedule or template changes, reconcile all elapsed occurrences
   through the edit boundary using the old version. Preserve their snapshots,
   completion and dismissal state; create a new effective version for future
@@ -146,10 +145,7 @@ tag unassigns it without deleting the items.
   that local day. Timed tasks become overdue after their due instant.
   Completed items are not overdue. Past-due reminders remain visible until
   dismissed or snoozed.
-- All-day events use an inclusive start date and exclusive end date; timed
-  events use a start instant and exclusive end instant. Validation rejects
-  empty titles, invalid dates, end before start, invalid schedules, and
-  nonexistent references.
+- Validation rejects empty titles, invalid dates and invalid schedules.
 - Use the user's configured IANA timezone for scheduling, date boundaries,
   the dashboard and analytics. Store a schedule's zone and local wall time,
   plus resolved instants for occurrences. When a daylight-saving transition
@@ -200,9 +196,9 @@ Notifications are not proof that the user saw them.
 
 Queries read IndexedDB records and materialized occurrences, then aggregate in
 the configured timezone. Dashboard cards count pending and overdue tasks,
-upcoming non-dismissed reminders, today's overlapping events and today's habit
-progress. The schedule merges timed tasks, events and reminders chronologically
-and identifies all-day/date-only items separately. Upcoming lists and the
+upcoming non-dismissed reminders and today's habit progress. The schedule
+merges timed tasks and reminders chronologically and identifies date-only items
+separately. Upcoming lists and the
 weekly summary use explicit date ranges displayed in the UI.
 
 Analytics uses actual completion timestamps and occurrence history: daily,
@@ -246,9 +242,8 @@ Stop after each phase for its tests and record results and deviations in
    notification permission/delivery, missed recovery, snooze and dismiss.
    Test closed-app recovery, permission denial, individual recurring
    occurrences and multi-tab claims; manually check supported browsers.
-4. **Events:** CRUD, all-day and recurring events, day/week/month calendar and
-   dashboard-ready queries. Test overlap boundaries, timezone transitions and
-   historical edits.
+4. **Calendar:** month/week/day views of scheduled tasks with unfinished-task
+   counts. Test week boundaries, timezone transitions, recurrence and edits.
 5. **Habits:** schedules, occurrence records, targets, pause/archive, streaks,
    percentages, heatmap and history. Test missed periods, weekly boundaries,
    schedule edits and archived history.

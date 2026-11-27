@@ -4,6 +4,7 @@ import { displayedDue, isFutureTask } from './task-date'
 import { listTasks, saveSettingsWithTasks } from './tasks'
 import { TasksPage } from './TasksPage'
 import { TaskAlerts } from './TaskAlerts'
+import { CalendarPage } from './CalendarPage'
 import { Icon } from './Icon'
 import type { TaskWithSubtasks } from './task-types'
 
@@ -139,6 +140,8 @@ export function App() {
               ? <SettingsPage db={db} settings={settings} onSave={updateSettings} />
               : page === 'tasks' && db
               ? <TasksPage db={db} settings={settings} />
+              : page === 'events' && db
+              ? <CalendarPage db={db} settings={settings} />
               : <section>
                   <div className="eyebrow">{page === 'dashboard' ? date : 'YOUR WORKSPACE'}</div>
                   <h1>{page === 'dashboard' ? 'Welcome back' : selected.label}</h1>

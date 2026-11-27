@@ -97,7 +97,8 @@ export async function createTask(db: Database, input: TaskDraft, frequency: Task
   await tx.done
 }
 
-export async function reconcileTasks(db: Database, now = new Date().toISOString(), onProgress?: (count: number) => void): Promise<void> {
+export async function reconcileTasks(db: Database, now = new Date().toISOString(), onProgress?: (count: number) => void, throughDate?: string): Promise<void> {
+  if (throughDate && !validDate(throughDate)) throw new Error('Enter a valid recurrence horizon.')
   const seriesList = await db.getAll('taskSeries')
   let processed = 0
   for (const item of seriesList) {
@@ -109,7 +110,8 @@ export async function reconcileTasks(db: Database, now = new Date().toISOString(
         await tx.done
         break
       }
-      const horizon = addDays(localDate(series.template.timezone, now), FUTURE_DAYS)
+      const rollingHorizon = addDays(localDate(series.template.timezone, now), FUTURE_DAYS)
+      const horizon = throughDate && throughDate > rollingHorizon ? throughDate : rollingHorizon
       const tasks = tx.objectStore('tasks')
       const today = localDate(series.template.timezone, now)
       const upcoming = (task: TaskRecord) => task.seriesId === series.id && !task.deleted &&

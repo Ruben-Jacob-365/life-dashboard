@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Database, Settings } from './database'
 import { Icon } from './Icon'
 import { addDays, displayedDue, dueInstant, formatDueDate, isOverdue, localDate } from './task-date'
@@ -39,6 +39,7 @@ export function sortAndFilter(tasks: TaskWithSubtasks[], filter: Filter, sort: S
 }
 
 export function TasksPage({ db, settings }: { db: Database; settings: Settings }) {
+  const pageRef = useRef<HTMLElement>(null)
   const [tasks, setTasks] = useState<TaskWithSubtasks[]>([])
   const [suggestions, setSuggestions] = useState<{ categories: NamedValue[]; tags: NamedValue[] }>({ categories: [], tags: [] })
   const [loading, setLoading] = useState(true)
@@ -53,6 +54,18 @@ export function TasksPage({ db, settings }: { db: Database; settings: Settings }
   const [completedVisible, setCompletedVisible] = useState(25)
   const [completedExpanded, setCompletedExpanded] = useState(false)
   const [now, setNow] = useState(() => new Date().toISOString())
+
+  useEffect(() => {
+    function closeOutsideMenus(event: PointerEvent) {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      pageRef.current?.querySelectorAll<HTMLDetailsElement>('details.task-actions[open]').forEach((menu) => {
+        if (!menu.contains(target)) menu.open = false
+      })
+    }
+    document.addEventListener('pointerdown', closeOutsideMenus, true)
+    return () => document.removeEventListener('pointerdown', closeOutsideMenus, true)
+  }, [])
 
   const refresh = useCallback(async () => {
     await reconcileTasks(db, new Date().toISOString(), setProgress)
@@ -160,7 +173,7 @@ export function TasksPage({ db, settings }: { db: Database; settings: Settings }
   const date = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: settings.timezone }).format(new Date(now))
 
   return (
-    <section className="tasks-page">
+    <section ref={pageRef} className="tasks-page">
       <div className="tasks-heading">
         <div><div className="eyebrow">{date}</div><h1>My tasks</h1><p className="subtitle">A little progress adds up.</p></div>
         <button className="primary-add" onClick={() => openEditor({ kind: 'new' })} disabled={busy}><Icon name="plus" /> New task</button>
@@ -260,7 +273,10 @@ export function TasksPage({ db, settings }: { db: Database; settings: Settings }
                     {formatDueDate(due.date, settings.timezone, now)}{due.time && ` · ${due.time}`}{overdue && ' · Overdue'}
                   </span>}
                   <details className="task-actions"><summary aria-label={`Actions for ${task.title}`} title="Task actions"><Icon name="more" /></summary>
-                    <div className="task-menu">
+                    <div className="task-menu" onClick={(event) => {
+                      const menu = event.currentTarget.closest('details')
+                      if (menu) menu.open = false
+                    }}>
                       <button onClick={() => openEditor({ kind: 'task', task })} disabled={busy}>Edit task</button>
                       {task.rootId && <button onClick={() => void openFuture(task)} disabled={busy}>Edit future schedule</button>}
                       <button className="destructive" disabled={busy} onClick={() => {
@@ -297,7 +313,7 @@ export function TasksPage({ db, settings }: { db: Database; settings: Settings }
                 </>
               })()
       )}
-      <p className="task-hint">Recurring tasks show missed occurrences and the next 90 days, with at least one upcoming occurrence where possible. Times use {settings.timezone}.</p>
+      <p className="task-hint">Recurring tasks show missed occurrences and at least the next 90 days, with one upcoming occurrence where possible. Browsing the calendar may add later occurrences. Times use {settings.timezone}.</p>
     </section>
   )
 }

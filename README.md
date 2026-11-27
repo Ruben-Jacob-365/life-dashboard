@@ -1,8 +1,8 @@
 # Life Dashboard
 
-A private, local-first personal dashboard. The app includes the foundation and
-task management with optional task reminders. Events, habits, analytics and backup are not
-implemented yet.
+A private, local-first personal dashboard. The app includes task management,
+optional task reminders and a task calendar. Habits, analytics and backup are
+not implemented yet.
 See [architecture.md](architecture.md) and [progress.md](progress.md).
 
 ## Tasks
@@ -20,7 +20,8 @@ editing one occurrence does not change the rest. Use **Edit future schedule**
 to change future occurrences while preserving earlier and individually edited
 ones. The delete menu offers occurrence, future and entire-series scopes.
 Recurring tasks show missed occurrences and the next 90 days, with at least
-one upcoming occurrence where possible.
+one upcoming occurrence where possible. Browsing further into the calendar
+materializes additional occurrences through the displayed range.
 
 Use the bell in the task editor to set a reminder date and time independent of
 the due date. For a recurring task, edit an individual occurrence to set its
@@ -36,6 +37,15 @@ after its local day ends; a timed task becomes overdue after its due instant.
 Changing time zones requires choosing whether to preserve future instants or
 local times. Monthly schedules use the last day when the anchor day does not
 exist in a month.
+
+## Calendar
+
+The calendar shows tasks by due date in month, week and day views; there are no
+separate events. Days are shaded by the number of unfinished tasks: 1, 2–3 or
+4+. Completed tasks remain visible but do not increase that count. Select a
+day to see its tasks and complete or reopen them. Date-only tasks show "No
+time"; tasks without a due date are not displayed. Counts describe task load,
+not occupied hours, since tasks have no duration.
 
 ## Run locally
 

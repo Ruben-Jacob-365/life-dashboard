@@ -6,17 +6,17 @@
 | --- | --- | --- |
 | 1 | Foundation, IndexedDB, navigation, PWA and GitHub Pages | Complete; user confirmed the live deployment works. |
 | 2 | Task management | Complete; user confirmed the live deployment works. |
-| 3 | Task reminders and notifications | Implemented and tested locally; not deployed. |
-| 4 | Events and calendar | Not started. |
+| 3 | Task reminders and notifications | Complete; user confirmed deployment. |
+| 4 | Task calendar | Implemented and tested locally; not deployed. |
 | 5 | Habit tracking and history | Not started. |
 | 6 | Dashboard and analytics | Not started. |
 | 7 | Backup, responsive refinement, accessibility and broader testing | Not started. |
 
 ## Handoff: what to do next
 
-1. Deploy the latest task-reminder changes if desired. The user chose
-   task-attached reminders, not a separate reminders section.
-2. Next is Phase 4: events and calendar. A static PWA cannot guarantee
+1. Deploy the task calendar changes if desired. The user confirmed the earlier
+   task-reminder deployment and chose a task calendar without separate events.
+2. Next is Phase 5: habits and history. A static PWA cannot guarantee
    notification delivery when closed; missed task reminders remain visible.
    See [architecture.md](architecture.md).
 3. Update this overview and record each iteration's changes, tests, limitations
@@ -147,5 +147,32 @@ Status: **complete; live deployment confirmed by the user**.
   sleeping or suspended apps cannot reliably alert.
 - Validation: 28 automated tests and the production build passed. An isolated
   browser preview checked a missed reminder across reload, snooze, blocked
-  notifications and removal of the Reminders navigation item. Changes are not
-  yet deployed.
+  notifications and removal of the Reminders navigation item. The user later
+  confirmed deployment.
+
+## Iteration 10: task calendar
+
+- Added month, week and day views of dated tasks instead of separate events.
+  Busy-day shading and counts use unfinished tasks; completed tasks remain
+  visible. Tasks can be completed or reopened from the selected day.
+- Calendar navigation extends recurring-task materialization through the
+  displayed range, using the configured time zone and week start.
+- Validation: 31 automated tests and the production build passed. An isolated
+  browser preview checked task counts, completion, reload, mobile layout and
+  recurring tasks beyond the usual 90-day horizon. This iteration has not
+  been deployed.
+
+## Iteration 11: calendar color contrast
+
+- Strengthened the three workload shades in light and dark themes and adjusted
+  calendar text colors for readability.
+- Validation: 31 tests and the production build passed. An isolated browser
+  preview checked all three workload levels in month and week views, and text
+  contrast was checked against the darkest shade.
+
+## Iteration 12: task menu dismissal
+
+- Task action menus close when clicking or tapping outside, opening another
+  menu or choosing an action.
+- Validation: 31 tests and the production build passed. An isolated browser
+  preview checked outside clicks, touch, menu switching, editing and deletion.

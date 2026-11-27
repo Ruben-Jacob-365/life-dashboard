@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { NamedValue, SubtaskRecord, TaskRecord, TaskSeries } from './task-types'
+import type { Habit, HabitDayRecord, HabitEntry, HabitSchedule } from './habit-types'
 
 export type Theme = 'light' | 'dark'
 
@@ -39,13 +40,17 @@ interface LifeDashboardDB extends DBSchema {
   }
   categories: { key: string; value: NamedValue }
   tags: { key: string; value: NamedValue }
+  habits: { key: string; value: Habit }
+  habitSchedules: { key: string; value: HabitSchedule; indexes: { 'by-habit': string } }
+  habitDays: { key: string; value: HabitDayRecord; indexes: { 'by-habit': string } }
+  habitEntries: { key: string; value: HabitEntry; indexes: { 'by-habit': string } }
 }
 
 export type Database = IDBPDatabase<LifeDashboardDB>
 
 export async function openDatabase(onBlocked?: () => void): Promise<Database> {
   let connection: Database | undefined
-  connection = await openDB<LifeDashboardDB>('life-dashboard', 4, {
+  connection = await openDB<LifeDashboardDB>('life-dashboard', 5, {
     upgrade(db, oldVersion, _newVersion, transaction) {
       if (oldVersion < 1) db.createObjectStore('settings', { keyPath: 'id' })
       if (oldVersion < 2) {
@@ -70,6 +75,12 @@ export async function openDatabase(onBlocked?: () => void): Promise<Database> {
         tasks.createIndex('by-due', 'dueDate')
         tasks.createIndex('by-category', 'categoryId')
         tasks.createIndex('by-created', 'createdAt')
+      }
+      if (oldVersion < 5) {
+        db.createObjectStore('habits', { keyPath: 'id' })
+        db.createObjectStore('habitSchedules', { keyPath: 'id' }).createIndex('by-habit', 'habitId')
+        db.createObjectStore('habitDays', { keyPath: 'id' }).createIndex('by-habit', 'habitId')
+        db.createObjectStore('habitEntries', { keyPath: 'id' }).createIndex('by-habit', 'habitId')
       }
     },
     blocked() {

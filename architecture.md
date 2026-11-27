@@ -75,15 +75,17 @@ migration and backup validation. Indexes below are logical requirements; the
 physical IndexedDB key paths and compound indexes are finalized with the
 repository implementation.
 
-Phase 2 implements database version 4. In the actual schema, one-time tasks and
+The application implements database version 5. In the actual schema, one-time tasks and
 individual recurring occurrences share the `tasks` store, with separate
 `taskSeries` versions and `subtasks`, `categories` and `tags` stores. Occurrence
 keys are unique within each series version; a shared root and explicit
 exceptions preserve edited occurrences across future schedule revisions.
 Category and tag IDs link to normalized dictionaries while task records retain
 display snapshots. Task category fields and dictionary entries remain stored
-for compatibility, but the task interface uses tags instead. The task-related rows below describe logical entities, not
-additional physical stores. Other modules remain proposed.
+for compatibility, but the task interface uses tags instead. Habit definitions,
+schedule versions, daily occurrence snapshots and daily progress records have
+their own stores. The task-related rows below describe logical entities, not
+additional physical stores. Dashboard analytics and backup remain proposed.
 
 The user chose task-attached reminders instead of a separate reminder module.
 An optional reminder is stored on the individual task record as an instant,
@@ -104,8 +106,9 @@ occupied hours. Completed tasks stay visible and undated tasks are excluded.
 | `taskOccurrences` | ID, series ID, occurrence key, due date/time snapshot, title/description/priority/category/tag snapshots, status, completion time | Unique `(series ID, occurrence key)`; indexes by due date and status. Recurring task instances have independent state and subtasks. |
 | `taskOccurrenceSubtasks` | ID, task occurrence ID, title snapshot, completed, position | Index occurrence ID; delete with their occurrence. |
 | `habits` | ID, name, description, active/paused/archived state, current schedule version, timestamps | Index state; archiving does not delete history. |
-| `habitOccurrences` | ID, habit ID, schedule version, occurrence key, period boundaries, target and display snapshots, progress, completion time | Unique `(habit ID, occurrence key)`; index habit and period. Incomplete occurrences are retained as well as completed ones. |
-| `habitCompletionRecords` | ID, habit occurrence ID, completed amount, recorded time | Index occurrence ID; transactionally update its progress. Records are separate from the habit and permit corrections without overwriting other occurrences. |
+| `habitSchedules` | ID, habit ID, schedule snapshot, effective range, reconciliation cursor | Index habit; preserves old schedule definitions. |
+| `habitDays` | habit/date key, habit ID, schedule ID, date, goal and unit snapshot | Unique habit/date key; retains scheduled days, including incomplete ones. |
+| `habitEntries` | habit/date key, habit ID, date, recorded value, update time | Separate daily progress records; correcting one day does not overwrite another. |
 | `recurrenceSeries` | ID, entity type and parent ID, active version, lifecycle state | Recurring task schedules are versioned. |
 | `scheduleVersions` | ID, owner type and ID, effective range, IANA zone, local start, frequency/interval, weekdays, monthly anchor and optional end/count | Versions are immutable once effective; index owner and effective range. Habit schedules use the same versioning principle. |
 
@@ -157,15 +160,24 @@ tag unassigns it without deleting the items.
 
 ### Habits
 
-- A daily schedule has one daily occurrence; selected-weekday schedules have
-  one occurrence on each selected day; custom schedules initially mean every
-  N days from an anchor date. Each occurrence has a positive integer target
-  and accumulates completion records toward it.
-- A weekly schedule has one occurrence per configured local calendar week
-  with a target count; actions can be recorded on any day in that week.
-  Week start is a settings value, defaulting to Monday. Calendar heatmaps
-  show actual recorded activity by local date, including multiple actions.
-- An occurrence is complete when its recorded total reaches its target.
+- Daily, selected-weekday and every-N-days schedules have a snapshot for each
+  scheduled day. A daily goal is a check-off or a positive amount and unit.
+  The stored daily value can be corrected; it is not an event-by-event log.
+  Amount increments read and update the daily total in one IndexedDB
+  transaction to prevent lost updates across tabs. New increments are capped
+  at the occurrence's target; explicit corrections cannot exceed it. Existing
+  over-target history is retained unchanged.
+- Weekly schedules track the number of distinct days that reach the daily goal
+  in each configured local calendar week. Weekly periods are derived from daily
+  snapshots and schedule versions. The target of a partial week is capped by
+  the number of available days. Changing week start recalculates weekly
+  summaries from unchanged daily records. Heatmaps show daily activity.
+- Overall daily calendar rings count completed daily occurrences divided by
+  scheduled daily occurrences and weekly occurrences with recorded activity;
+  inactive weekly opportunities do not count as missed days. Archived
+  occurrences remain included. The overall and individual calendars have week
+  and month views; future days are not offered for recording.
+- A period is complete when its daily or weekly target is reached.
   Current streak counts consecutive completed scheduled occurrences through
   the latest eligible occurrence, without treating an unfinished current
   period as a failure. Longest streak uses the same occurrence sequence.
@@ -173,10 +185,17 @@ tag unassigns it without deleting the items.
   eligible scheduled occurrences whose period ends in that reporting window;
   exclude future and unfinished current periods and display an empty state
   instead of a misleading zero when the denominator is zero.
-- Paused intervals generate no scheduled occurrences. Resume starts a new
-  schedule version. Archived habits are excluded from active checklists but
-  their occurrences, activity and analytics remain available. Edit and archive
-  operations do not rewrite historical snapshots.
+- Custom duration is inclusive calendar days from the start; paused days do
+  not extend the end date. Pause and archive retain the already-scheduled
+  current day, but create no subsequent days. Resume or a schedule/goal edit
+  starts a new version on the next available date; a midweek version change
+  splits the week into independently counted partial periods. Names and notes
+  can change without splitting a period. Archived records remain available.
+  If the local date moves backward, already-created future-dated snapshots are
+  retained and the new schedule starts after them. Reconciliation processes
+  missed days in bounded, transactional batches with unique habit/date keys.
+  Confirmed deletion removes the habit, its schedule versions, daily snapshots
+  and progress records together in one transaction; archiving keeps them.
 
 ## 5. Reminders, notifications and concurrency
 

@@ -1,9 +1,13 @@
 # Life Dashboard
 
 A private, local-first personal dashboard. The app includes task management,
-optional task reminders and a task calendar. Habits, analytics and backup are
-not implemented yet.
+optional task reminders, a task calendar and habit tracking. Dashboard
+analytics and backup are not implemented yet.
 See [architecture.md](architecture.md) and [progress.md](progress.md).
+
+The app requests that browsers and keyboards disable autocomplete and text
+correction in editable fields. Some mobile keyboards may ignore these
+requests; their suggestion settings are controlled by the device.
 
 ## Tasks
 
@@ -46,6 +50,47 @@ separate events. Days are shaded by the number of unfinished tasks: 1, 2–3 or
 day to see its tasks and complete or reopen them. Date-only tasks show "No
 time"; tasks without a due date are not displayed. Counts describe task load,
 not occupied hours, since tasks have no duration.
+
+## Habits
+
+Choose a habit from the compact list to see its goals, progress and history.
+Check-off habits can also be marked complete directly from the list. For amount
+habits, the plus button adds one unit to the selected day's total up to its
+target, then changes to a completion mark. In the detail view, **Add** caps a
+custom addition at the target, while **Set total** corrects the value without
+exceeding it. Existing historical values above a target are preserved. On
+mobile, use **All habits** to return from the detail view.
+
+The habit calendar has week and month views for the overall daily completion
+count and for individual habit progress. Select a past or current day to review
+or update scheduled entries. Future dates are not available for recording.
+Overall rings include archived history; weekly habits count on days with
+recorded activity, since their other days are optional rather than missed.
+
+Create daily, selected-weekday, every-N-days or weekly habits. A daily goal can
+be a check-off or an amount with a unit. Weekly habits have a goal for the
+number of distinct days that reach their daily target. Forever habits have no
+end date; a custom duration counts calendar days inclusively from the start
+date, including paused days.
+
+Record or correct progress for scheduled days and explore daily history, a
+12-week heatmap, streaks and weekly/monthly consistency. Unfinished current
+periods are excluded from consistency and do not break a streak. Completed
+current periods count immediately. Weekly periods are grouped using the current
+week-start setting, so changing that setting can change historical weekly
+summaries without changing the saved daily records. Periods count in the week
+or month in which they end. The weekly target is capped by the available days
+in a partial week, such as when a habit starts, ends, pauses or changes.
+
+Pause, resume or archive a habit without deleting its history; archived habits
+can be restored. **Delete** permanently removes the habit and all its history
+after confirmation. An already-scheduled current day remains in history on pause.
+Changes to goals or schedules preserve existing daily snapshots and start on
+the next available date. A weekly schedule change can split the current week
+into separate periods; each partial period is counted separately. Names and
+notes can be changed without splitting a period. If a time-zone or clock change
+moves the local date backward, new schedules wait until after the latest
+already-scheduled snapshot. Habit dates follow the configured time zone.
 
 ## Run locally
 

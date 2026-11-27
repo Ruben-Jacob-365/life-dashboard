@@ -99,7 +99,7 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
       onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }}
       onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); if (!busy) onCancel() } }}
       onClick={(event) => { if (event.target === event.currentTarget && !busy) onCancel() }}>
-      <form className="quick-compose" onSubmit={submit} onInput={onClearError} onClick={(event) => {
+      <form className="quick-compose" autoComplete="off" onSubmit={submit} onInput={onClearError} onClick={(event) => {
         if (event.target instanceof Element && event.target.closest('button[type="button"]')) onClearError()
       }}>
         <div className="quick-heading"><span id="quick-dialog-heading">{heading}</span>
@@ -109,7 +109,7 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
           ? 'Changes apply to future occurrences; history and individual edits stay intact.'
           : editor.task.rootId ? 'Changes apply only to this occurrence.' : 'Update this task.'}</p>}
         <label className="sr-only" htmlFor="quick-title">Task name</label>
-        <input ref={titleInput} id="quick-title" className="quick-title" required maxLength={200} placeholder="What would you like to do?"
+        <input ref={titleInput} id="quick-title" className="quick-title" autoComplete="off" autoCorrect="off" spellCheck={false} required maxLength={200} placeholder="What would you like to do?"
           value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
         {error && <div role="alert" className="quick-error">{error}</div>}
         {panel && <div className="quick-panel">
@@ -144,7 +144,7 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
           </>}
           {panel === 'tags' && <div>
             <label className="quick-label">Tags <span>separate with commas</span>
-              <input placeholder="e.g. work, errands" value={tagsText} onChange={(event) => setTagsText(event.target.value)} />
+              <input autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="e.g. work, errands" value={tagsText} onChange={(event) => setTagsText(event.target.value)} />
             </label>
             {suggestions.tags.length > 0 && <div className="tag-suggestions">
               <span>Existing tags:</span>
@@ -171,11 +171,11 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
             <small>A due date is required. Monthly tasks use the last day when needed.</small>
           </label>}
           {panel === 'description' && <label className="quick-label">Description
-            <textarea rows={3} placeholder="Add a note..." value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
+            <textarea autoComplete="off" autoCorrect="off" spellCheck={false} rows={3} placeholder="Add a note..." value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
           </label>}
           {panel === 'subtasks' && <div>
             <label className="quick-label" htmlFor="quick-subtask">Subtasks</label>
-            <div className="subtask-entry"><input id="quick-subtask" placeholder="Add a subtask" value={subtaskTitle} onChange={(event) => setSubtaskTitle(event.target.value)}
+            <div className="subtask-entry"><input id="quick-subtask" autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="Add a subtask" value={subtaskTitle} onChange={(event) => setSubtaskTitle(event.target.value)}
               onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addSubtask() } }} />
               <button type="button" className="quick-small-button" onClick={addSubtask}>Add</button></div>
             {draft.subtasks.length > 0 && <ul className="subtask-list">{draft.subtasks.map((subtask) => (

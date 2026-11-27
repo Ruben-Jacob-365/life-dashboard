@@ -8,23 +8,24 @@
 | 2 | Task management | Complete; user confirmed the live deployment works. |
 | 3 | Task reminders and notifications | Complete; user confirmed deployment. |
 | 4 | Task calendar | Implemented and tested locally; not deployed. |
-| 5 | Habit tracking and history | Not started. |
+| 5 | Habit tracking and history | Implemented and tested locally; deployment not yet confirmed. |
 | 6 | Dashboard and analytics | Not started. |
 | 7 | Backup, responsive refinement, accessibility and broader testing | Not started. |
 
 ## Handoff: what to do next
 
-1. Deploy the task calendar changes if desired. The user confirmed the earlier
-   task-reminder deployment and chose a task calendar without separate events.
-2. Next is Phase 5: habits and history. A static PWA cannot guarantee
-   notification delivery when closed; missed task reminders remain visible.
-   See [architecture.md](architecture.md).
+1. Deploy and verify the calendar and habit changes if desired; deployment of
+   these phases has not been confirmed. Earlier task reminders were deployed.
+2. Next is Phase 6: the unified dashboard and analytics. A static PWA cannot
+   guarantee notification delivery when closed; missed task reminders remain
+   visible. See [architecture.md](architecture.md).
 3. Update this overview and record each iteration's changes, tests, limitations
    and next step before moving to another phase.
 
-IndexedDB version 4 currently holds settings, tasks, task series, subtasks,
-categories and tags. Browser data is local to each device; backup and restore
-are planned for Phase 7.
+IndexedDB version 5 holds settings, tasks, task series, subtasks, categories,
+tags, habits, habit schedule versions, daily snapshots and daily progress.
+Browser data is local to each device; backup and restore are planned for
+Phase 7.
 
 ## Iteration 0: requirements and architecture
 
@@ -176,3 +177,80 @@ Status: **complete; live deployment confirmed by the user**.
   menu or choosing an action.
 - Validation: 31 tests and the production build passed. An isolated browser
   preview checked outside clicks, touch, menu switching, editing and deletion.
+
+## Iteration 13: habit tracking
+
+- Added IndexedDB version 5, daily occurrence snapshots, schedule versions and
+  progress records; no existing task or reminder records are replaced.
+- Added daily, weekly, selected-weekday and every-N-days schedules, check-off
+  and per-day amount goals, forever or inclusive calendar-day duration, and
+  pause, resume, archive and restore. Pauses do not extend a finite duration.
+- Weekly goals count successful distinct days. Partial-week targets are capped
+  by available days; changing a schedule midweek creates separate partial
+  periods. Week-start changes recalculate summaries from unchanged daily data.
+- Added streaks, weekly/monthly consistency, a 12-week heatmap and browsable
+  daily history. Schedule edits preserve historical daily goals and values.
+- Validation: 41 automated tests and the production build passed. Isolated
+  browser previews checked weekly amount recording and reload, a 21-day
+  check-off habit, goal editing and history persistence, pause/resume/archive,
+  archived history, dark mode and a mobile-width layout.
+- Locally implemented only; deployment has not been confirmed. Dashboard,
+  analytics and backup/restore remain future phases. Data remains local and
+  unsynced, including between a phone and computer.
+
+## Iteration 14: simplified habit interface
+
+- Replaced the expanded habit cards and summary panels with a compact list and
+  a detail pane shown when a habit is selected. Check-off habits can be marked
+  directly from the list; details retain progress, edits, history and status
+  actions. Mobile switches between list and detail with a back control.
+- Validation: 41 tests and the production build passed. Isolated browser checks
+  covered list completion, amount tracking, history, reload persistence,
+  pause/resume/archive, mobile navigation, dark mode and narrow-screen layout.
+- Locally implemented; deployment has not been confirmed.
+
+## Iteration 15: habit deletion and quick increments
+
+- Added confirmed permanent deletion of habits and their associated history.
+  Archiving remains available when history should be retained.
+- Added a one-unit plus button for amount goals in the habit list, and custom
+  additions or total corrections for a chosen scheduled day in the details.
+  Concurrent additions update the stored total transactionally.
+- Validation: 44 automated tests and the production build passed. Isolated
+  browser checks covered quick and custom additions, corrections, persistence,
+  canceling and confirming deletion, and mobile dark-mode layout.
+- Locally implemented; deployment has not been confirmed.
+
+## Iteration 16: habit calendars and goal caps
+
+- Added overall and per-habit calendars with week/month views and progress
+  rings, historical date selection and cross-tab refresh. Overall daily totals
+  include archived history and only count weekly habits on days with activity.
+- Count increments now stop at the daily target and show a completion mark;
+  custom additions are capped, corrections cannot exceed the target and
+  pre-existing over-target history is retained.
+- Validation: 47 automated tests and the production build passed. Isolated
+  browser checks covered aggregate and individual rings, week/month
+  navigation, historical recording, goal caps, persistence and mobile dark
+  mode. Future dates remain unavailable for recording.
+- Locally implemented; deployment has not been confirmed.
+
+## Iteration 17: compact navigation and input suggestions
+
+- Removed the redundant workspace breadcrumb and decorative page headings;
+  mobile navigation no longer displays a separate brand row.
+- Disabled browser autocomplete for forms and requested that keyboards
+  disable text correction and suggestions in text fields. Mobile keyboards
+  may ignore these requests and must then be configured on the device.
+- Validation: 47 tests and the production build passed. Isolated browser checks
+  verified field attributes, task and habit creation and reload, mobile
+  navigation and layout, and desktop calendar navigation.
+- Locally implemented; deployment has not been confirmed.
+
+## Iteration 18: mobile task popup position
+
+- Moved the task popup slightly above center on mobile, while keeping desktop
+  positioning unchanged and long popup contents scrollable on short screens.
+- Validation: production build and isolated browser checks of mobile, short
+  viewport and desktop dialog positioning.
+- Locally implemented; deployment has not been confirmed.

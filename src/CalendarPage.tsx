@@ -112,7 +112,7 @@ export function CalendarPage({ db, settings }: { db: Database; settings: Setting
 
   return <section className="calendar-page">
     <div className="calendar-heading">
-      <div><div className="eyebrow">YOUR SCHEDULE</div><h1>Calendar</h1><p className="subtitle">See what is due and make room for what matters.</p></div>
+      <div><h1>Calendar</h1></div>
       <a className="calendar-task-link" href="#tasks"><Icon name="tasks" /> Tasks</a>
     </div>
     <div className="calendar-toolbar">

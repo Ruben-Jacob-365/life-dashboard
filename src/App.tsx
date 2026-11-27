@@ -5,6 +5,7 @@ import { listTasks, saveSettingsWithTasks } from './tasks'
 import { TasksPage } from './TasksPage'
 import { TaskAlerts } from './TaskAlerts'
 import { CalendarPage } from './CalendarPage'
+import { HabitsPage } from './HabitsPage'
 import { Icon } from './Icon'
 import type { TaskWithSubtasks } from './task-types'
 
@@ -129,7 +130,6 @@ export function App() {
       </aside>
 
       <main className="main">
-        <header className="topbar"><span className="breadcrumb"><span>Workspace</span><Icon name="chevron" />{selected.label}</span><span className="private-label"><span className="status-dot" /> Private workspace</span></header>
         <div className="content">
           {error && <div role="alert" className="alert error">{error}</div>}
           {notice && <div role="status" className="alert success">{notice}<button className="close" onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
@@ -142,8 +142,10 @@ export function App() {
               ? <TasksPage db={db} settings={settings} />
               : page === 'events' && db
               ? <CalendarPage db={db} settings={settings} />
+              : page === 'habits' && db
+              ? <HabitsPage db={db} settings={settings} />
               : <section>
-                  <div className="eyebrow">{page === 'dashboard' ? date : 'YOUR WORKSPACE'}</div>
+                  {page === 'dashboard' && <div className="eyebrow">{date}</div>}
                   <h1>{page === 'dashboard' ? 'Welcome back' : selected.label}</h1>
                   <p className="subtitle">{page === 'dashboard' ? 'A little more clarity, one day at a time.' : `Your ${selected.label.toLowerCase()} will live here.`}</p>
                   <div className="welcome-card">
@@ -224,14 +226,13 @@ function SettingsPage({ db, settings, onSave }: { db: Database; settings: Settin
 
   return (
     <section>
-      <div className="eyebrow">MAKE IT YOURS</div>
       <h1>Settings</h1>
       <p className="subtitle">A few preferences for your personal space.</p>
-      <form className="settings-card" onSubmit={submit}>
+      <form className="settings-card" autoComplete="off" onSubmit={submit}>
         <h2>Preferences</h2>
         <p>These settings are stored in this browser on this device.</p>
         <label htmlFor="timezone">Time zone</label>
-        <input id="timezone" value={draft.timezone} onChange={(event) => setDraft({ ...draft, timezone: event.target.value })} aria-describedby="timezone-help" />
+        <input id="timezone" autoComplete="off" autoCorrect="off" spellCheck={false} value={draft.timezone} onChange={(event) => setDraft({ ...draft, timezone: event.target.value })} aria-describedby="timezone-help" />
         <small id="timezone-help">Use an IANA time zone, for example Asia/Kolkata or America/New_York.</small>
         {draft.timezone.trim() !== settings.timezone && isValidTimezone(draft.timezone.trim()) && (
           <fieldset className="timezone-choice">

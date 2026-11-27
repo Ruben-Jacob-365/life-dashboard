@@ -175,7 +175,7 @@ export function TasksPage({ db, settings }: { db: Database; settings: Settings }
   return (
     <section ref={pageRef} className="tasks-page">
       <div className="tasks-heading">
-        <div><div className="eyebrow">{date}</div><h1>My tasks</h1><p className="subtitle">A little progress adds up.</p></div>
+        <div><div className="eyebrow">{date}</div><h1>My tasks</h1></div>
         <button className="primary-add" onClick={() => openEditor({ kind: 'new' })} disabled={busy}><Icon name="plus" /> New task</button>
       </div>
       {error && !editor && <div role="alert" className="alert error task-error">{error}<button className="close" onClick={() => setError('')} aria-label="Dismiss error">×</button></div>}

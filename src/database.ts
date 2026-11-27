@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import type { NamedValue, SubtaskRecord, TaskRecord, TaskSeries } from './task-types'
 
 export type Theme = 'light' | 'dark'
 
@@ -14,15 +15,62 @@ interface LifeDashboardDB extends DBSchema {
     key: 'settings'
     value: Settings
   }
+  tasks: {
+    key: string
+    value: TaskRecord
+    indexes: {
+      'by-root': string
+      'by-occurrence': [string, string]
+      'by-status': string
+      'by-due': string
+      'by-category': string
+      'by-created': string
+    }
+  }
+  taskSeries: {
+    key: string
+    value: TaskSeries
+    indexes: { 'by-root': string }
+  }
+  subtasks: {
+    key: string
+    value: SubtaskRecord
+    indexes: { 'by-task': string }
+  }
+  categories: { key: string; value: NamedValue }
+  tags: { key: string; value: NamedValue }
 }
 
 export type Database = IDBPDatabase<LifeDashboardDB>
 
 export async function openDatabase(onBlocked?: () => void): Promise<Database> {
   let connection: Database | undefined
-  connection = await openDB<LifeDashboardDB>('life-dashboard', 1, {
-    upgrade(db) {
-      db.createObjectStore('settings', { keyPath: 'id' })
+  connection = await openDB<LifeDashboardDB>('life-dashboard', 4, {
+    upgrade(db, oldVersion, _newVersion, transaction) {
+      if (oldVersion < 1) db.createObjectStore('settings', { keyPath: 'id' })
+      if (oldVersion < 2) {
+        const tasks = db.createObjectStore('tasks', { keyPath: 'id' })
+        tasks.createIndex('by-root', 'rootId')
+        tasks.createIndex('by-occurrence', ['rootId', 'occurrenceKey'], { unique: true })
+        const series = db.createObjectStore('taskSeries', { keyPath: 'id' })
+        series.createIndex('by-root', 'rootId')
+        const subtasks = db.createObjectStore('subtasks', { keyPath: 'id' })
+        subtasks.createIndex('by-task', 'taskId')
+        db.createObjectStore('categories', { keyPath: 'id' })
+        db.createObjectStore('tags', { keyPath: 'id' })
+      }
+      if (oldVersion < 3) {
+        const tasks = transaction.objectStore('tasks')
+        tasks.deleteIndex('by-occurrence')
+        tasks.createIndex('by-occurrence', ['seriesId', 'occurrenceKey'], { unique: true })
+      }
+      if (oldVersion < 4) {
+        const tasks = transaction.objectStore('tasks')
+        tasks.createIndex('by-status', 'status')
+        tasks.createIndex('by-due', 'dueDate')
+        tasks.createIndex('by-category', 'categoryId')
+        tasks.createIndex('by-created', 'createdAt')
+      }
     },
     blocked() {
       onBlocked?.()

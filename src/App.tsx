@@ -1,14 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { getOrCreateSettings, isValidTimezone, openDatabase, saveSettings, type Database, type Settings } from './database'
+import { getOrCreateSettings, isValidTimezone, openDatabase, type Database, type Settings } from './database'
+import { displayedDue, isFutureTask } from './task-date'
+import { listTasks, saveSettingsWithTasks } from './tasks'
+import { TasksPage } from './TasksPage'
+import { Icon } from './Icon'
+import type { TaskWithSubtasks } from './task-types'
 
 const pages = [
-  { id: 'dashboard', label: 'Dashboard', icon: '▦', phase: 6 },
-  { id: 'tasks', label: 'Tasks', icon: '☑', phase: 2 },
-  { id: 'reminders', label: 'Reminders', icon: '◷', phase: 3 },
-  { id: 'events', label: 'Calendar / Events', icon: '▤', phase: 4 },
-  { id: 'habits', label: 'Habits', icon: '◉', phase: 5 },
-  { id: 'analytics', label: 'Analytics', icon: '▥', phase: 6 },
-  { id: 'settings', label: 'Settings', icon: '⚙', phase: 1 },
+  { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', phase: 6 },
+  { id: 'tasks', label: 'Tasks', icon: 'tasks', phase: 2 },
+  { id: 'reminders', label: 'Reminders', icon: 'reminders', phase: 3 },
+  { id: 'events', label: 'Calendar', icon: 'calendar', phase: 4 },
+  { id: 'habits', label: 'Habits', icon: 'habits', phase: 5 },
+  { id: 'analytics', label: 'Analytics', icon: 'analytics', phase: 6 },
+  { id: 'settings', label: 'Settings', icon: 'settings', phase: 1 },
 ] as const
 
 type PageId = (typeof pages)[number]['id']
@@ -78,10 +83,10 @@ export function App() {
     if (settings) document.documentElement.dataset.theme = settings.theme
   }, [settings])
 
-  async function updateSettings(next: Settings) {
+  async function updateSettings(next: Settings, mode: 'instant' | 'wall') {
     if (!db) return
     try {
-      await saveSettings(db, next)
+      await saveSettingsWithTasks(db, next, mode)
       setSettings(next)
       setError('')
       setNotice('Settings saved on this device.')
@@ -89,6 +94,9 @@ export function App() {
         const channel = new BroadcastChannel('life-dashboard-settings')
         channel.postMessage('changed')
         channel.close()
+        const tasksChannel = new BroadcastChannel('life-dashboard-tasks')
+        tasksChannel.postMessage('changed')
+        tasksChannel.close()
       }
     } catch (reason) {
       setError(`Could not save settings: ${errorMessage(reason)}`)
@@ -105,40 +113,42 @@ export function App() {
     <div className="app">
       <aside className="sidebar">
         <a className="brand" href="#dashboard">
-          <span className="brand-mark">L</span>
-          <span><strong>Life Dashboard</strong><small>YOUR PERSONAL SPACE</small></span>
+          <span className="brand-mark"><Icon name="check" /></span>
+          <span><strong>Life Dashboard</strong><small>YOUR SPACE, SIMPLIFIED</small></span>
         </a>
-        <div className="nav-heading">WORKSPACE</div>
+        <div className="nav-heading">MY WORKSPACE</div>
         <nav className="navigation" aria-label="Main navigation">
           {pages.map((item) => (
             <a key={item.id} href={`#${item.id}`} className={page === item.id ? 'nav-link active' : 'nav-link'} aria-current={page === item.id ? 'page' : undefined}>
-              <span className="nav-icon" aria-hidden="true">{item.icon}</span>{item.label}
+              <Icon name={item.icon} className="nav-icon" />{item.label}
             </a>
           ))}
         </nav>
-        <div className="sidebar-note"><span className="status-dot" /> Local to this browser<small>Your data stays on this device.</small></div>
+        <div className="sidebar-note"><span className="sidebar-note-icon"><Icon name="sparkle" /></span><span>Just for you<small>Stored on this device</small></span></div>
       </aside>
 
       <main className="main">
-        <header className="topbar"><span>YOUR WORKSPACE <span className="breadcrumb">/ {selected.label.toUpperCase()}</span></span><span className="private-label">◌ &nbsp; Personal space</span></header>
+        <header className="topbar"><span className="breadcrumb"><span>Workspace</span><Icon name="chevron" />{selected.label}</span><span className="private-label"><span className="status-dot" /> Private workspace</span></header>
         <div className="content">
           {error && <div role="alert" className="alert error">{error}</div>}
           {notice && <div role="status" className="alert success">{notice}<button className="close" onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
           {!settings && !error && <p role="status">Opening your local workspace…</p>}
           {settings && (
-            page === 'settings'
-              ? <SettingsPage settings={settings} onSave={updateSettings} />
+            page === 'settings' && db
+              ? <SettingsPage db={db} settings={settings} onSave={updateSettings} />
+              : page === 'tasks' && db
+              ? <TasksPage db={db} settings={settings} />
               : <section>
                   <div className="eyebrow">{page === 'dashboard' ? date : 'YOUR WORKSPACE'}</div>
-                  <h1>{page === 'dashboard' ? 'Welcome to your space.' : selected.label}</h1>
+                  <h1>{page === 'dashboard' ? 'Welcome back' : selected.label}</h1>
                   <p className="subtitle">{page === 'dashboard' ? 'A little more clarity, one day at a time.' : `Your ${selected.label.toLowerCase()} will live here.`}</p>
                   <div className="welcome-card">
-                    <div className="card-icon" aria-hidden="true">{selected.icon}</div>
+                    <div className="card-icon"><Icon name={selected.icon} /></div>
                     <div>
                       <span className="pill">PHASE {selected.phase}</span>
                       <h2>{page === 'dashboard' ? 'Your dashboard is taking shape' : `${selected.label} is coming soon`}</h2>
                       <p>This section will be built and tested in phase {selected.phase}. There is no sample or placeholder activity data.</p>
-                      <a className="text-link" href="#settings">Explore your settings <span aria-hidden="true">→</span></a>
+                      <a className="text-link" href="#tasks">Go to tasks <span aria-hidden="true">→</span></a>
                     </div>
                   </div>
                   <div className="foundation-note"><strong>A thoughtful foundation.</strong> The app shell, local storage and deployment setup come first. Your personal data features will follow in stages.</div>
@@ -150,13 +160,28 @@ export function App() {
   )
 }
 
-function SettingsPage({ settings, onSave }: { settings: Settings; onSave: (settings: Settings) => Promise<void> }) {
+function SettingsPage({ db, settings, onSave }: { db: Database; settings: Settings; onSave: (settings: Settings, mode: 'instant' | 'wall') => Promise<void> }) {
   const [draft, setDraft] = useState(settings)
   const [validation, setValidation] = useState('')
   const [storageMessage, setStorageMessage] = useState('')
   const [saving, setSaving] = useState(false)
+  const [timezoneMode, setTimezoneMode] = useState<'' | 'instant' | 'wall'>('')
+  const [previewTask, setPreviewTask] = useState<TaskWithSubtasks>()
+  const [previewError, setPreviewError] = useState('')
 
-  useEffect(() => setDraft(settings), [settings])
+  useEffect(() => {
+    setDraft(settings)
+    setTimezoneMode('')
+  }, [settings])
+  useEffect(() => {
+    let active = true
+    listTasks(db).then((tasks) => {
+      if (active) setPreviewTask(tasks.find((task) => task.status !== 'completed' && isFutureTask(task, new Date().toISOString(), settings.timezone)))
+    }).catch((reason: unknown) => {
+      if (active) setPreviewError(`Could not load time zone preview: ${errorMessage(reason)}`)
+    })
+    return () => { active = false }
+  }, [db, settings])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -165,10 +190,14 @@ function SettingsPage({ settings, onSave }: { settings: Settings; onSave: (setti
       setValidation('Enter a valid IANA time zone, such as Asia/Kolkata.')
       return
     }
+    if (timezone !== settings.timezone && !timezoneMode) {
+      setValidation('Choose how to handle future tasks when changing time zones.')
+      return
+    }
     setValidation('')
     setSaving(true)
     try {
-      await onSave({ ...draft, timezone })
+      await onSave({ ...draft, timezone }, timezoneMode || 'instant')
     } finally {
       setSaving(false)
     }
@@ -200,6 +229,23 @@ function SettingsPage({ settings, onSave }: { settings: Settings; onSave: (setti
         <label htmlFor="timezone">Time zone</label>
         <input id="timezone" value={draft.timezone} onChange={(event) => setDraft({ ...draft, timezone: event.target.value })} aria-describedby="timezone-help" />
         <small id="timezone-help">Use an IANA time zone, for example Asia/Kolkata or America/New_York.</small>
+        {draft.timezone.trim() !== settings.timezone && isValidTimezone(draft.timezone.trim()) && (
+          <fieldset className="timezone-choice">
+            <legend>For future tasks, choose what to keep</legend>
+            <label><input type="radio" name="timezone-mode" checked={timezoneMode === 'instant'} onChange={() => setTimezoneMode('instant')} /> The same instants (local times may change)</label>
+            <label><input type="radio" name="timezone-mode" checked={timezoneMode === 'wall'} onChange={() => setTimezoneMode('wall')} /> The same local dates and times (instants may change)</label>
+            {previewError && <p role="alert" className="validation">{previewError}</p>}
+            {previewTask ? (() => {
+              const oldDue = displayedDue(previewTask, settings.timezone)
+              const newDue = timezoneMode === 'instant'
+                ? displayedDue(previewTask, draft.timezone.trim())
+                : displayedDue({ dueDate: oldDue.date, dueTime: oldDue.time, timezone: draft.timezone.trim() }, draft.timezone.trim())
+              return <small>Example: {previewTask.title}: {oldDue.date} {oldDue.time || '(all day)'} in {settings.timezone}
+                {timezoneMode && <> → {newDue.date} {newDue.time || '(all day)'} in {draft.timezone.trim()}</>}.</small>
+            })() : <small>No future task is available to preview.</small>}
+            <small>Past and completed occurrences are preserved. Recurring schedules retain their original zone when keeping instants.</small>
+          </fieldset>
+        )}
         {validation && <p role="alert" className="validation">{validation}</p>}
         <label htmlFor="theme">Appearance</label>
         <select id="theme" value={draft.theme} onChange={(event) => setDraft({ ...draft, theme: event.target.value as Settings['theme'] })}>

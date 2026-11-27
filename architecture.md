@@ -62,8 +62,8 @@ Phase 1. They must work offline after installation and with a static build;
 introduce only dependencies needed by the approved functionality.
 
 Phase 1 selected React for the UI, `idb` for IndexedDB access, and
-`vite-plugin-pwa` for the offline shell. Only the settings store is implemented
-in database version 1; the remaining stores and their indexes will be added
+`vite-plugin-pwa` for the offline shell. Phase 2 uses the Temporal polyfill for
+time zone and calendar arithmetic. Further stores and indexes will be added
 with versioned migrations as their phases are implemented.
 
 ## 3. Data model
@@ -74,6 +74,16 @@ not midnight UTC timestamps. Records have a schema version where needed for
 migration and backup validation. Indexes below are logical requirements; the
 physical IndexedDB key paths and compound indexes are finalized with the
 repository implementation.
+
+Phase 2 implements database version 4. In the actual schema, one-time tasks and
+individual recurring occurrences share the `tasks` store, with separate
+`taskSeries` versions and `subtasks`, `categories` and `tags` stores. Occurrence
+keys are unique within each series version; a shared root and explicit
+exceptions preserve edited occurrences across future schedule revisions.
+Category and tag IDs link to normalized dictionaries while task records retain
+display snapshots. Task category fields and dictionary entries remain stored
+for compatibility, but the task interface uses tags instead. The task-related rows below describe logical entities, not
+additional physical stores. Other modules remain proposed.
 
 | Store | Key fields | Relationships / indexes |
 | --- | --- | --- |
@@ -93,6 +103,10 @@ repository implementation.
 | `habitCompletionRecords` | ID, habit occurrence ID, completed amount, recorded time | Index occurrence ID; transactionally update its progress. Records are separate from the habit and permit corrections without overwriting other occurrences. |
 | `recurrenceSeries` | ID, entity type and parent ID, active version, lifecycle state | One series belongs to one task, reminder or event. |
 | `scheduleVersions` | ID, owner type and ID, effective range, IANA zone, local start, frequency/interval, weekdays, monthly anchor and optional end/count | Versions are immutable once effective; index owner and effective range. Habit schedules use the same versioning principle. |
+
+Standalone tasks may have no due date, as confirmed for quick-add. Undated
+tasks are not overdue or upcoming and sort after dated tasks by due date.
+Timed and recurring tasks require a due date.
 
 Logical foreign keys are enforced by application services because IndexedDB
 does not enforce them. Creating, editing or deleting related records uses
@@ -115,6 +129,9 @@ tag unassigns it without deleting the items.
   compound key and atomic writes so repeated refreshes or multiple tabs do not
   create duplicates. Range queries include events that start before the
   requested window but overlap it.
+- The task list materializes missed occurrences and a rolling 90-day horizon,
+  plus an upcoming occurrence beyond that horizon when needed. It shows a
+  progress indicator for long reconciliation batches.
 - Before a schedule or template changes, reconcile all elapsed occurrences
   through the edit boundary using the old version. Preserve their snapshots,
   completion and dismissal state; create a new effective version for future

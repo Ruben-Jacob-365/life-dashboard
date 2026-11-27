@@ -1,9 +1,32 @@
 # Life Dashboard
 
-A private, local-first personal dashboard. Phase 1 provides the app shell,
-navigation, local settings, offline shell and deployment configuration. Tasks,
-reminders, events, habits, analytics and backup are not implemented yet.
+A private, local-first personal dashboard. The app includes the foundation and
+task management. Reminders, events, habits, analytics and backup are not
+implemented yet.
 See [architecture.md](architecture.md) and [progress.md](progress.md).
+
+## Tasks
+
+Quick-add a task with just its name, or use the icons to add a due date,
+priority, tags, subtasks and other details. Reuse an existing tag in the editor,
+select a tag from **All tags**, or click a task's tag to filter the current
+view. Completed tasks appear in a collapsible section. Existing category data
+is preserved but categories are no longer shown or editable. Tasks without a due date
+are not overdue and appear after dated tasks when sorted by due date. A due date
+is required when adding a time or recurrence. Filter by today, upcoming,
+overdue or tag, and sort by due date, priority or creation date. Daily,
+weekly and monthly tasks have separate occurrences;
+editing one occurrence does not change the rest. Use **Edit future schedule**
+to change future occurrences while preserving earlier and individually edited
+ones. The delete menu offers occurrence, future and entire-series scopes.
+Recurring tasks show missed occurrences and the next 90 days, with at least
+one upcoming occurrence where possible.
+
+Timed tasks use the configured time zone. A date-only task becomes overdue
+after its local day ends; a timed task becomes overdue after its due instant.
+Changing time zones requires choosing whether to preserve future instants or
+local times. Monthly schedules use the last day when the anchor day does not
+exist in a month.
 
 ## Run locally
 

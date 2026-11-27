@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { deviceTimezone, getOrCreateSettings, openDatabase, saveSettings, type Database, type Settings } from './database'
+import { BackupSettings } from './BackupSettings'
 import { TasksPage } from './TasksPage'
 import { TaskAlerts } from './TaskAlerts'
 import { CalendarPage } from './CalendarPage'
@@ -35,11 +36,15 @@ export function App() {
   const [timezoneError, setTimezoneError] = useState('')
   const [notice, setNotice] = useState('')
   const [newHabit, setNewHabit] = useState(false)
+  const restoreChannel = useRef<BroadcastChannel | null>(null)
 
   useEffect(() => {
     let active = true
     let connection: Database | undefined
     const channel = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('life-dashboard-settings')
+    const restores = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('life-dashboard-restore')
+    restoreChannel.current = restores ?? null
+    restores?.addEventListener('message', () => window.location.reload())
     const handleHash = () => setPage(currentPage())
     window.addEventListener('hashchange', handleHash)
 
@@ -94,6 +99,8 @@ export function App() {
       active = false
       connection?.close()
       channel?.close()
+      restores?.close()
+      restoreChannel.current = null
       window.removeEventListener('hashchange', handleHash)
       window.removeEventListener('focus', refreshTimezone)
       document.removeEventListener('visibilitychange', refreshTimezone)
@@ -120,6 +127,23 @@ export function App() {
       }
     } catch (reason) {
       setError(`Could not save settings: ${errorMessage(reason)}`)
+    }
+  }
+
+  async function afterRestore() {
+    restoreChannel.current?.postMessage('restored')
+    if (typeof BroadcastChannel !== 'undefined') {
+      const tasksChannel = new BroadcastChannel('life-dashboard-tasks')
+      tasksChannel.postMessage('changed')
+      tasksChannel.close()
+    }
+    try {
+      if (!db) throw new Error('The database is unavailable.')
+      const value = await getOrCreateSettings(db)
+      setSettings({ ...value, timezone: deviceTimezone() })
+      setError('')
+    } catch (reason) {
+      setError(`Backup restored, but settings could not be refreshed. Reload the app: ${errorMessage(reason)}`)
     }
   }
 
@@ -150,7 +174,7 @@ export function App() {
           {!settings && !error && <p role="status">Opening your local workspace…</p>}
           {settings && (
             page === 'settings' && db
-              ? <SettingsPage settings={settings} onSave={updateSettings} />
+              ? <SettingsPage db={db} settings={settings} onSave={updateSettings} onRestored={afterRestore} />
               : page === 'tasks' && db
               ? <TasksPage db={db} settings={settings} />
               : page === 'events' && db
@@ -167,7 +191,7 @@ export function App() {
   )
 }
 
-function SettingsPage({ settings, onSave }: { settings: Settings; onSave: (settings: Settings) => Promise<void> }) {
+function SettingsPage({ db, settings, onSave, onRestored }: { db: Database; settings: Settings; onSave: (settings: Settings) => Promise<void>; onRestored: () => Promise<void> }) {
   const [draft, setDraft] = useState(settings)
   const [storageMessage, setStorageMessage] = useState('')
   const [saving, setSaving] = useState(false)
@@ -220,10 +244,11 @@ function SettingsPage({ settings, onSave }: { settings: Settings; onSave: (setti
       </form>
       <div className="settings-card storage-card">
         <h2>Browser storage</h2>
-        <p>Your data is not synced or encrypted. Clearing browser data may delete it. Export and backup will be added in a later phase.</p>
+        <p>Your data is not synced or encrypted. Clearing browser data may delete it.</p>
         <button className="button secondary" onClick={requestPersistence}>Request persistent storage</button>
         {storageMessage && <p role="status">{storageMessage}</p>}
       </div>
+      <BackupSettings db={db} onRestored={onRestored} />
     </section>
   )
 }

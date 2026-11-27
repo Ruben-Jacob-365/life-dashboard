@@ -2,7 +2,7 @@
 
 A private, local-first personal dashboard. The app includes task management,
 optional task reminders, a task calendar and habit tracking. Dashboard
-and analytics summarize those records. Backup is not implemented yet.
+and analytics summarize those records, and backups can be downloaded and restored.
 See [architecture.md](architecture.md) and [progress.md](progress.md).
 
 The app requests that browsers and keyboards disable autocomplete and text
@@ -112,6 +112,25 @@ into separate periods; each partial period is counted separately. Names and
 notes can be changed without splitting a period. If a time-zone or clock change
 moves the local date backward, new schedules wait until after the latest
 already-scheduled snapshot. Habit dates follow the device time zone.
+
+## Backup and restore
+
+In **Settings > Backup and restore**, download a JSON backup containing all
+tasks, recurring schedules, reminders, subtasks, tags, habits, history and
+settings. The file is unencrypted and contains private data; store a copy
+somewhere safe outside the browser. Data is not automatically synchronized
+between devices.
+
+To restore, select a backup file in Settings, check its summary, then confirm
+**Restore backup**. Restore **replaces all current data on that device**,
+including settings; download a current backup first. Close other Life Dashboard
+tabs and windows before restoring to avoid conflicting edits. Other open tabs
+are asked to reload and may lose unsaved changes.
+
+Files are validated before any data is replaced, and replacement uses a single
+IndexedDB transaction. Invalid files, unsupported versions and failed writes
+do not partially replace the database. The device's own time zone continues to
+be used after restore.
 
 ## Run locally
 

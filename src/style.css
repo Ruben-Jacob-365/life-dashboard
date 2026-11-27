@@ -74,6 +74,13 @@ textarea { resize: vertical; }
 .settings-card h2 { margin: 0; }
 .settings-card label { display: block; font-size: 13px; font-weight: 700; margin: 23px 0 8px; }
 .settings-card small { display: block; color: var(--muted); margin-top: 7px; line-height: 1.5; }
+.backup-restore { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
+.backup-restore h3 { margin: 0; font-size: 14px; }
+.backup-restore label { margin-top: 18px; }
+.backup-restore input { font-size: 12px; }
+.backup-preview { margin-top: 16px; padding: 14px; border-radius: 8px; background: var(--soft); overflow-wrap: anywhere; font-size: 12px; }
+.backup-preview p { margin: 7px 0 0; }
+.backup-preview .button { margin-top: 14px; }
 .button, .primary-add, .quick-submit { border: 0; border-radius: 9px; background: #6861dc; color: #fff; padding: 11px 16px; font-size: 13px; font-weight: 700; }
 .button { margin-top: 24px; }
 .button.secondary { margin-top: 6px; background: var(--soft); color: var(--accent); }

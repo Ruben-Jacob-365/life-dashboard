@@ -85,7 +85,7 @@ display snapshots. Task category fields and dictionary entries remain stored
 for compatibility, but the task interface uses tags instead. Habit definitions,
 schedule versions, daily occurrence snapshots and daily progress records have
 their own stores. The task-related rows below describe logical entities, not
-additional physical stores. Backup remains proposed.
+additional physical stores. Backup exports and restores these stores.
 
 The user chose task-attached reminders instead of a separate reminder module.
 An optional reminder is stored on the individual task record as an instant,
@@ -235,13 +235,14 @@ cross-tab notification; failed refreshes show an error and do not invent data.
 ## 7. Backup, recovery and security
 
 - Export a versioned JSON backup containing all stores, settings, schedule
-  versions and occurrence history. Warn that the file is unencrypted and
-  contains private data; never upload it automatically.
-- Restore validates file format, schema version, IDs, references and values
-  before writing. The initial proposed mode is explicit **replace**, with a
-  destructive confirmation and recommendation to export the current database
-  first. Restore must be atomic, reject unsupported future versions and report
-  failures without leaving a partial database. Merge is out of scope initially.
+  versions and occurrence history from one read transaction. The unencrypted
+  file contains private data and is never uploaded automatically.
+- Restore validates file format, database version, record values, IDs and
+  references before writing. It explicitly **replaces** the database in one
+  transaction after destructive confirmation; unsupported versions and failed
+  writes leave the existing database unchanged. Users should export current
+  data and close other tabs first. Other open tabs reload after a successful
+  restore; concurrent edits in those tabs are not merged. Merge is out of scope.
 - Migrations are versioned and tested with representative old databases.
   Storage errors, quota exhaustion and failed transactions are visible; never
   substitute success-shaped empty data. Request persistent browser storage

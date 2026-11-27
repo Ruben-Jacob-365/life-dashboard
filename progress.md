@@ -9,13 +9,13 @@
 | 3 | Task reminders and notifications | Complete; user confirmed deployment. |
 | 4 | Task calendar | Complete; user confirmed deployment. |
 | 5 | Habit tracking and history | Complete; user confirmed deployment. |
-| 6 | Dashboard and analytics | Implemented and tested locally; deployment not yet confirmed. |
-| 7 | Backup, responsive refinement, accessibility and broader testing | Not started. |
+| 6 | Dashboard and analytics | Complete; user confirmed deployment. |
+| 7 | Backup, responsive refinement, accessibility and broader testing | Backup and restore deployed and confirmed; remaining refinements pending. |
 
 ## Handoff: what to do next
 
-1. Deploy and verify Phase 6 if desired. Next is Phase 7: backup, responsive
-   refinement, accessibility and broader testing. A static PWA cannot guarantee
+1. Continue Phase 7 responsive refinement, accessibility and broader testing.
+   A static PWA cannot guarantee
    notification delivery when closed; missed task reminders remain visible.
    See [architecture.md](architecture.md).
 2. Update this overview and record each iteration's changes, tests, limitations
@@ -23,8 +23,7 @@
 
 IndexedDB version 5 holds settings, tasks, task series, subtasks, categories,
 tags, habits, habit schedule versions, daily snapshots and daily progress.
-Browser data is local to each device; backup and restore are planned for
-Phase 7.
+Browser data is local to each device; backup and restore are implemented.
 
 ## Iteration 0: requirements and architecture
 
@@ -288,3 +287,24 @@ Status: **complete; live deployment confirmed by the user**.
   changed the detected zone, verified task times and saved preferences, checked
   the editor warning, and confirmed the manual setting is absent.
 - Locally implemented; deployment has not been confirmed.
+
+## Deployment confirmation
+
+- The user confirmed deployment of the dashboard, analytics and automatic
+  device time-zone changes.
+
+## Iteration 21: backup and restore
+
+- Added versioned, unencrypted JSON downloads covering every IndexedDB store.
+  Settings validates a selected file and shows a summary before confirmation.
+- Restore replaces all stores atomically, rejects unsupported or invalid files,
+  reports errors, and refreshes other tabs after success. Users are warned to
+  export current data and close other tabs before replacing it.
+- Validation: automated tests cover real-record round trips, recurring history,
+  invalid files and both synchronous and asynchronous transaction rollback.
+  All 58 tests and the production build passed; the backup module is precached.
+  Isolated browser checks covered cancellation, replacement, cross-tab reload
+  and mobile layout; an independent Chrome check downloaded and uploaded the
+  actual file successfully. The production dependency audit found no issues.
+- Deployed and confirmed working by the user. Phase 7 refinements and broader
+  testing remain.

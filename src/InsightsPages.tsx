@@ -3,7 +3,7 @@ import type { Database, Settings } from './database'
 import { Icon } from './Icon'
 import { addHabitProgress, setHabitProgress } from './habits'
 import type { HabitView } from './habit-types'
-import { activityBuckets, dashboardData, type ActivityBucket } from './insights'
+import { activityBuckets, dashboardData, overdueAging, weeklyTaskInsights, type ActivityBucket } from './insights'
 import { TaskEditor } from './TaskEditor'
 import { broadcastTaskChanges, isReminderDue } from './task-alerts'
 import { displayedDue, formatDueDate } from './task-date'
@@ -182,18 +182,39 @@ export function AnalyticsPage({ db, settings }: { db: Database; settings: Settin
   const { tasks, habits, now, loading, ready, error } = useInsights(db, settings)
   const data = dashboardData(tasks, habits, settings, now)
   const activity = activityBuckets(tasks, habits, settings, now)
-  const completed = tasks.filter((task) => !task.deleted && task.status === 'completed').length
+  const weekly = weeklyTaskInsights(tasks, settings, now)
+  const aging = overdueAging(tasks, settings, now)
+  const maxAging = Math.max(1, ...aging.map((item) => item.count))
+  const maxTag = Math.max(1, weekly.untagged, ...weekly.tagCounts.map((item) => item.count))
   return <section className="insights-page">
     <h1>Analytics</h1>
-    <p className="subtitle">Your activity, based on records on this device.</p>
     {error && <p role="alert" className="alert error">{error}</p>}
     {loading ? <p role="status">Loading analytics…</p> : ready && <>
       <div className="insights-metrics analytics-metrics">
-        <div className="insight-metric"><span>Completed tasks</span><strong>{completed}</strong><small>Currently completed, all time</small></div>
+        <div className="insight-metric"><span>Completed this week</span><strong>{weekly.completed.length}</strong><small>{dayLabel(activity.weeks.at(-1)!.start, { month: 'short', day: 'numeric' })} – {dayLabel(data.today, { month: 'short', day: 'numeric' })}</small></div>
         <div className="insight-metric"><span>Pending tasks</span><strong>{data.actionable.length}</strong><small>Overdue, undated or due within 7 days</small></div>
       </div>
-      <p className="insight-note">Task charts use completion dates of currently completed tasks. Reopening or deleting a task removes it from these counts. Recurring occurrences count individually.</p>
       <div className="insights-grid">
+        <section className="insight-card"><h2>Overdue · by calendar days</h2>
+          {data.overdue.length === 0 ? <p className="insight-empty">No overdue tasks.</p> : <ul className="insight-breakdown">
+            {aging.map((item) => <li key={item.label}><span>{item.label}</span>
+              <span className="insight-bar-track" aria-hidden="true"><span style={{ width: `${item.count / maxAging * 100}%` }} /></span>
+              <strong>{item.count}</strong></li>)}
+          </ul>}
+        </section>
+        <section className="insight-card"><h2>Completed by tag · this week</h2>
+          {weekly.completed.length === 0 ? <p className="insight-empty">No tasks completed this week.</p> : <>
+            <ul className="insight-breakdown">
+              {weekly.tagCounts.map((item) => <li key={item.id}><span>#{item.name}</span>
+                <span className="insight-bar-track" aria-hidden="true"><span style={{ width: `${item.count / maxTag * 100}%` }} /></span>
+                <strong>{item.count}</strong></li>)}
+              {weekly.untagged > 0 && <li><span>No tags</span>
+                <span className="insight-bar-track" aria-hidden="true"><span style={{ width: `${weekly.untagged / maxTag * 100}%` }} /></span>
+                <strong>{weekly.untagged}</strong></li>}
+            </ul>
+            {weekly.tagCounts.length > 0 && <p className="insight-note">Tasks can appear under multiple tags.</p>}
+          </>}
+        </section>
         <ActivityChart title="Daily activity · last 7 days" buckets={activity.days} unit="day" showHabits />
         <ActivityChart title="Task completions · last 8 weeks" buckets={activity.weeks} unit="week" />
         <ActivityChart title="Task completions · last 6 months" buckets={activity.months} unit="month" />
@@ -202,10 +223,8 @@ export function AnalyticsPage({ db, settings }: { db: Database; settings: Settin
             {habits.map((view) => <li key={view.habit.id}><span>{view.habit.name}<small>{view.habit.status} · {view.currentStreak} current / {view.longestStreak} best streak</small></span>
               <small>{view.weeklyPercent === null ? '—' : `${view.weeklyPercent}%`} week<br />{view.monthlyPercent === null ? '—' : `${view.monthlyPercent}%`} month</small></li>)}
           </ul>}
-          <p className="insight-note">Consistency is completed eligible periods / eligible periods. Unfinished current periods are excluded. Archived history is included.</p>
         </section>
       </div>
-      <p className="insight-note">Habit activity counts completed daily records, including archived history. Weeks start on {settings.weekStartsOn}; the current week and month are partial. Dates use your device's time zone.</p>
     </>}
   </section>
 }

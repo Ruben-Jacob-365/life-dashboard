@@ -158,6 +158,56 @@ describe('task persistence and recurrence', () => {
     db.close()
   })
 
+  it('converts legacy medium priorities in tasks and recurring templates during upgrade', async () => {
+    const old = await openDB('life-dashboard', 5, {
+      upgrade(db) {
+        db.createObjectStore('settings', { keyPath: 'id' })
+        db.createObjectStore('tasks', { keyPath: 'id' })
+        db.createObjectStore('taskSeries', { keyPath: 'id' })
+        db.createObjectStore('subtasks', { keyPath: 'id' }).createIndex('by-task', 'taskId')
+        db.createObjectStore('categories', { keyPath: 'id' })
+        db.createObjectStore('tags', { keyPath: 'id' })
+        db.createObjectStore('habits', { keyPath: 'id' })
+        db.createObjectStore('habitSchedules', { keyPath: 'id' })
+        db.createObjectStore('habitDays', { keyPath: 'id' })
+        db.createObjectStore('habitEntries', { keyPath: 'id' })
+      },
+    })
+    await old.put('tasks', { id: 'medium', priority: 'medium', title: 'Existing' })
+    await old.put('tasks', { id: 'high', priority: 'high', title: 'Important' })
+    await old.put('taskSeries', { id: 'series', template: draft(), rootId: 'series' })
+    old.close()
+    const db = await openDatabase()
+    try {
+      expect((await db.get('tasks', 'medium'))?.priority).toBe('none')
+      expect((await db.get('tasks', 'high'))?.priority).toBe('high')
+      expect((await db.get('taskSeries', 'series'))?.template.priority).toBe('none')
+      await db.put('tasks', { ...(await db.get('tasks', 'medium'))!, priority: 'medium' })
+    } finally {
+      db.close()
+    }
+    const reopened = await openDatabase()
+    try {
+      expect((await reopened.get('tasks', 'medium'))?.priority).toBe('medium')
+    } finally {
+      reopened.close()
+    }
+  })
+
+  it('sorts all four priority levels and persists no priority', async () => {
+    const db = await openDatabase()
+    try {
+      for (const priority of ['none', 'low', 'medium', 'high'] as const) {
+        await createTask(db, draft({ title: priority, priority }), null, now)
+      }
+      const tasks = await listTasks(db)
+      expect(sortAndFilter(tasks, 'all', 'priority', 'UTC', now).map((item) => item.priority))
+        .toEqual(['high', 'medium', 'low', 'none'])
+    } finally {
+      db.close()
+    }
+  })
+
   it('creates tasks without relying on secure-context-only randomUUID', async () => {
     const input = draft()
     const uuid = vi.spyOn(crypto, 'randomUUID').mockImplementation(() => { throw new Error('randomUUID unavailable') })

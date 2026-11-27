@@ -1,4 +1,4 @@
-export type TaskPriority = 'low' | 'medium' | 'high'
+export type TaskPriority = 'none' | 'low' | 'medium' | 'high'
 export type TaskStatus = 'todo' | 'in-progress' | 'completed'
 export type TaskFrequency = 'daily' | 'weekly' | 'monthly'
 

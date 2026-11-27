@@ -116,8 +116,7 @@ textarea { resize: vertical; }
 .task-sort select, .task-tag-filter select { width: auto; max-width: 140px; border: 0; padding: 4px; color: var(--muted); background: transparent; font-size: 12px; }
 .list-heading { display: flex; align-items: center; justify-content: space-between; padding: 24px 2px 9px; color: var(--text); font-size: 12px; font-weight: 750; }
 .list-heading span:last-child { color: var(--muted); font-size: 11px; font-weight: 500; }
-.loading-tasks, .task-hint { color: var(--muted); font-size: 11px; line-height: 1.6; }
-.task-hint { margin-top: 28px; }
+.loading-tasks { color: var(--muted); font-size: 11px; line-height: 1.6; }
 .task-list { display: grid; }
 .task-list[hidden] { display: none; }
 .task-card { display: flex; justify-content: space-between; gap: 16px; padding: 16px 3px; border-bottom: 1px solid var(--border); }
@@ -142,6 +141,7 @@ textarea { resize: vertical; }
 .priority { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; text-transform: capitalize; }
 .priority svg { width: 12px; height: 12px; }
 .priority.high, .overdue-label { color: #c65e61; }
+.priority.medium { color: #bb812d; }
 .priority.low { color: #6a9b8e; }
 .task-description { color: var(--muted); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; margin: 7px 0 0; }
 .task-meta { display: flex; flex-wrap: wrap; gap: 8px 13px; color: var(--muted); font-size: 11px; margin-top: 7px; }
@@ -558,6 +558,12 @@ a.insight-metric:hover { border-color: var(--accent); }
 .insight-list li > span small { display: block; margin-top: 3px; }
 .insight-list time { width: 65px; flex-shrink: 0; color: var(--accent); font-size: 11px; font-weight: 700; }
 .insight-list .insight-overdue { color: #b24b42; font-weight: 700; }
+.insight-breakdown { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+.insight-breakdown li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(40px, 2fr) auto; align-items: center; gap: 10px; font-size: 12px; }
+.insight-breakdown li > span:first-child { overflow-wrap: anywhere; }
+.insight-breakdown strong { min-width: 20px; text-align: right; }
+.insight-bar-track { height: 7px; border-radius: 4px; background: var(--soft); overflow: hidden; }
+.insight-bar-track > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
 .insight-week { display: flex; flex-wrap: wrap; gap: 34px; margin-top: 16px; }
 .insight-week div { display: flex; align-items: baseline; gap: 8px; }
 .insight-week strong { font-size: 24px; }

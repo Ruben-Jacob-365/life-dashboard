@@ -69,13 +69,35 @@ describe('backup and restore', () => {
     try {
       const backup = await exportBackup(db)
       expect(() => parseBackup('{')).toThrow('not valid JSON')
-      expect(() => parseBackup(JSON.stringify({ ...backup, databaseVersion: 6 }))).toThrow('unsupported backup')
+      expect(() => parseBackup(JSON.stringify({ ...backup, databaseVersion: 7 }))).toThrow('unsupported backup')
       expect(() => parseBackup(JSON.stringify({ ...backup, data: { ...backup.data, futureStore: [] } }))).toThrow('unsupported backup')
       expect(() => parseBackup(JSON.stringify({ ...backup, data: { ...backup.data, tasks: [...backup.data.tasks, backup.data.tasks[0]] } }))).toThrow('duplicate tasks IDs')
       expect(() => parseBackup(JSON.stringify({ ...backup, data: { ...backup.data, habitSchedules: [] } }))).toThrow('habit day')
       expect(() => parseBackup(JSON.stringify({ ...backup, data: { ...backup.data, subtasks: [{ ...backup.data.subtasks[0], taskId: 'missing' }] } }))).toThrow('missing task')
       expect(() => parseBackup(JSON.stringify({ ...backup, data: { ...backup.data, habits: [{ ...backup.data.habits[0], startDate: 'invalid' }] } }))).toThrow('Invalid date')
       expect((await exportBackup(db)).data).toEqual(backup.data)
+    } finally {
+      db.close()
+    }
+  })
+
+  it('converts medium priorities in version 5 backups but preserves version 6 medium priorities', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(now))
+    const db = await seed()
+    try {
+      await createTask(db, { ...task, priority: 'medium', title: 'Medium', subtasks: [] }, null, now)
+      await createTask(db, { ...task, priority: 'medium', subtasks: [] }, 'weekly', now)
+      await reconcileTasks(db, now)
+      const backup = await exportBackup(db)
+      expect(parseBackup(JSON.stringify(backup)).data.tasks.some((item) => item.priority === 'medium')).toBe(true)
+      const converted = parseBackup(JSON.stringify({ ...backup, databaseVersion: 5 }))
+      expect(converted.databaseVersion).toBe(6)
+      expect(converted.data.tasks.some((item) => item.priority === 'medium')).toBe(false)
+      expect(converted.data.taskSeries.some((item) => item.template.priority === 'medium')).toBe(false)
+      expect(converted.data.tasks.some((item) => item.priority === 'high')).toBe(true)
+      await restoreBackup(db, converted)
+      expect((await exportBackup(db)).data).toEqual(converted.data)
     } finally {
       db.close()
     }

@@ -19,19 +19,26 @@ days ahead. Reminders include missed reminders and those in the same seven-day
 window. Active weekly habits are available each day but are optional on any
 individual day.
 
-Analytics shows daily activity for seven days, task completions for eight weeks
-and six months, and habit consistency and streaks. Task trends count currently
-completed occurrences by their completion date: reopening or deleting a task
-removes it from the historical counts. The completed total is all-time, while
-the pending total uses the dashboard's seven-day definition. Habit activity
-includes archived history; habit consistency uses completed eligible periods
+Analytics shows tasks completed this week, current overdue tasks grouped by
+calendar days overdue, this week's completed tasks by tag, activity charts and
+habit consistency and streaks. A task with multiple tags is counted under each;
+untagged tasks have their own row. Overdue aging is a current snapshot, not
+historical trend data. Task trends count currently completed occurrences by
+their completion date: reopening or deleting a task removes it from the
+historical counts. The pending total uses the dashboard's seven-day definition.
+Habit activity includes archived history; habit consistency uses completed eligible periods
 divided by eligible periods. Dates use the device's time zone and configured week start.
 The current week and month are partial.
 
 ## Tasks
 
 Quick-add a task with just its name, or use the icons to add a due date,
-priority, tags, subtasks and other details. Reuse an existing tag in the editor,
+priority, tags, subtasks and other details. New tasks default to No priority;
+Low, Medium and High can be selected explicitly. Priority sorting puts High
+first and No priority last. Existing Medium values from before this change,
+including recurring schedules and older backups, become No priority because
+the previous default could not be distinguished from an explicit choice.
+Reuse an existing tag in the editor,
 select a tag from **All tags**, or click a task's tag to filter the current
 view. Completed tasks appear in a collapsible section. Existing category data
 is preserved but categories are no longer shown or editable. Tasks without a due date
@@ -46,9 +53,11 @@ Recurring tasks show missed occurrences and the next 90 days, with at least
 one upcoming occurrence where possible. Browsing further into the calendar
 materializes additional occurrences through the displayed range.
 
-Use the bell in the task editor to set a reminder date and time independent of
-the due date. For a recurring task, edit an individual occurrence to set its
-reminder. Due reminders appear in the app until dismissed or snoozed; completing
+Use the bell in the task editor to set a reminder. It initially uses the task's
+due date and time when available, and can be changed independently. If the task
+has no due time, choose a reminder time. For a recurring task, edit an
+individual occurrence to set its reminder. Due reminders appear in the app
+until dismissed or snoozed; completing
 the task dismisses its reminder. Enable browser notifications when prompted in
 the app. Notifications require HTTPS or localhost and browser permission.
 This serverless PWA cannot reliably alert while closed, asleep or suspended;

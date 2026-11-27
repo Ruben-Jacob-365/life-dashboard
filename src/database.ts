@@ -1,4 +1,4 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { openDB, unwrap, type DBSchema, type IDBPDatabase } from 'idb'
 import type { NamedValue, SubtaskRecord, TaskRecord, TaskSeries } from './task-types'
 import type { Habit, HabitDayRecord, HabitEntry, HabitSchedule } from './habit-types'
 
@@ -50,7 +50,7 @@ export type Database = IDBPDatabase<LifeDashboardDB>
 
 export async function openDatabase(onBlocked?: () => void): Promise<Database> {
   let connection: Database | undefined
-  connection = await openDB<LifeDashboardDB>('life-dashboard', 5, {
+  connection = await openDB<LifeDashboardDB>('life-dashboard', 6, {
     upgrade(db, oldVersion, _newVersion, transaction) {
       if (oldVersion < 1) db.createObjectStore('settings', { keyPath: 'id' })
       if (oldVersion < 2) {
@@ -81,6 +81,24 @@ export async function openDatabase(onBlocked?: () => void): Promise<Database> {
         db.createObjectStore('habitSchedules', { keyPath: 'id' }).createIndex('by-habit', 'habitId')
         db.createObjectStore('habitDays', { keyPath: 'id' }).createIndex('by-habit', 'habitId')
         db.createObjectStore('habitEntries', { keyPath: 'id' }).createIndex('by-habit', 'habitId')
+      }
+      if (oldVersion > 0 && oldVersion < 6) {
+        const tasks = unwrap(transaction.objectStore('tasks')).openCursor()
+        tasks.onsuccess = () => {
+          const cursor = tasks.result
+          if (!cursor) return
+          if (cursor.value.priority === 'medium') cursor.update({ ...cursor.value, priority: 'none' })
+          cursor.continue()
+        }
+        const series = unwrap(transaction.objectStore('taskSeries')).openCursor()
+        series.onsuccess = () => {
+          const cursor = series.result
+          if (!cursor) return
+          if (cursor.value.template.priority === 'medium') {
+            cursor.update({ ...cursor.value, template: { ...cursor.value.template, priority: 'none' } })
+          }
+          cursor.continue()
+        }
       }
     },
     blocked() {

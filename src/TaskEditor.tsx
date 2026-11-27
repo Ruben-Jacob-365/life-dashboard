@@ -28,7 +28,7 @@ function initialDraft(editor: TaskEditorTarget, timezone: string): TaskDraft {
   if (editor.kind === 'new') {
     return {
       title: '', description: '', dueDate: '', dueTime: '', timezone,
-      priority: 'medium', status: 'todo', category: '', tags: [], subtasks: [],
+      priority: 'none', status: 'todo', category: '', tags: [], subtasks: [],
     }
   }
   const source = editor.kind === 'task' ? editor.task : seriesDraftAt(editor.series, editor.date)
@@ -69,6 +69,20 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
   })())
   const [reminderDate, setReminderDate] = useState(initialReminder.current.date)
   const [reminderTime, setReminderTime] = useState(initialReminder.current.time)
+  const reminderTouched = useRef(!!initialReminder.current.date || !!initialReminder.current.time)
+
+  function openPanel(next: Panel) {
+    if (panel === next) {
+      setPanel(undefined)
+      return
+    }
+    if (next === 'reminder' && !reminderTouched.current && draft.dueDate) {
+      setReminderDate(draft.dueDate)
+      setReminderTime(draft.dueTime)
+      reminderTouched.current = true
+    }
+    setPanel(next)
+  }
 
   useEffect(() => {
     const element = dialog.current
@@ -100,7 +114,7 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
 
   const heading = editor.kind === 'new' ? 'New task' : editor.kind === 'future' ? 'Edit future schedule' : 'Edit task'
   const selected: Record<Panel, boolean> = {
-    date: !!draft.dueDate, reminder: !!reminderDate || !!reminderTime, priority: draft.priority !== 'medium', tags: !!tagsText.trim(),
+    date: !!draft.dueDate, reminder: !!reminderDate || !!reminderTime, priority: draft.priority !== 'none', tags: !!tagsText.trim(),
     repeat: frequency !== 'none', description: !!draft.description,
     subtasks: draft.subtasks.length > 0, status: draft.status !== 'todo',
   }
@@ -141,18 +155,18 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
           {panel === 'reminder' && <>
             <div className="quick-panel-title">Task reminder</div>
             <div className="quick-field-row">
-              <label>Reminder date<input type="date" value={reminderDate} onChange={(event) => setReminderDate(event.target.value)} /></label>
-              <label>Reminder time<input type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} /></label>
+              <label>Reminder date<input type="date" value={reminderDate} onChange={(event) => { reminderTouched.current = true; setReminderDate(event.target.value) }} /></label>
+              <label>Reminder time<input type="time" value={reminderTime} onChange={(event) => { reminderTouched.current = true; setReminderTime(event.target.value) }} /></label>
             </div>
-            <button type="button" className="quick-small-button" onClick={() => { setReminderDate(''); setReminderTime('') }}>Remove reminder</button>
+            <button type="button" className="quick-small-button" onClick={() => { reminderTouched.current = true; setReminderDate(''); setReminderTime('') }}>Remove reminder</button>
             <p className="quick-help">Alerts work while the app is open; missed reminders appear when you return. For recurring tasks, set a reminder on an individual occurrence.</p>
             {editor.kind === 'task' && editor.task.reminder?.state === 'dismissed' && <p className="quick-help">This reminder was dismissed. Change its date or time to set a new one.</p>}
           </>}
           {panel === 'priority' && <>
             <div className="quick-panel-title">Priority</div>
-            <div className="quick-choices">{(['low', 'medium', 'high'] as const).map((value) =>
+            <div className="quick-choices">{(['none', 'low', 'medium', 'high'] as const).map((value) =>
               <button type="button" key={value} className={draft.priority === value ? 'chosen' : ''} aria-pressed={draft.priority === value}
-                onClick={() => setDraft({ ...draft, priority: value })}>{value}</button>)}</div>
+                onClick={() => setDraft({ ...draft, priority: value })}>{value === 'none' ? 'No priority' : value}</button>)}</div>
           </>}
           {panel === 'tags' && <div>
             <label className="quick-label">Tags <span>separate with commas</span>
@@ -206,7 +220,7 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
         <div className="quick-summary">
           {draft.dueDate && <span><Icon name="calendar" />{draft.dueDate}{draft.dueTime && ` · ${draft.dueTime}`}</span>}
           {reminderDate && reminderTime && <span><Icon name="reminders" />{reminderDate} · {reminderTime}</span>}
-          {draft.priority !== 'medium' && <span><Icon name="flag" />{draft.priority}</span>}
+          {draft.priority !== 'none' && <span><Icon name="flag" />{draft.priority}</span>}
           {tagsText.trim() && <span><Icon name="tag" />{tagsText}</span>}
           {frequency !== 'none' && <span><Icon name="repeat" />{frequency}</span>}
           {draft.subtasks.length > 0 && <span><Icon name="checklist" />{draft.subtasks.length} {draft.subtasks.length === 1 ? 'subtask' : 'subtasks'}</span>}
@@ -216,7 +230,7 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
             {tools.filter((tool) => !(tool.id === 'repeat' && editor.kind === 'task') && !(tool.id === 'reminder' && editor.kind === 'future')).map((tool) =>
               <button key={tool.id} type="button" title={tool.label} aria-label={tool.label} aria-expanded={panel === tool.id}
                 className={`quick-tool${panel === tool.id ? ' active' : ''}${selected[tool.id] ? ' selected' : ''}`}
-                onClick={() => setPanel(panel === tool.id ? undefined : tool.id)}><Icon name={tool.icon} /></button>)}
+                onClick={() => openPanel(tool.id)}><Icon name={tool.icon} /></button>)}
           </div>
           <button className="quick-submit" type="submit" disabled={busy || editorTimezone !== timezone}>{busy ? 'Saving…' : editor.kind === 'new' ? 'Add task' : 'Save changes'}</button>
         </div>

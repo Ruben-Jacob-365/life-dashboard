@@ -24,7 +24,7 @@ const positive = z.number().finite().positive()
 const subtaskDraft = z.object({ id, title: name, completed: z.boolean() }).passthrough()
 const taskDraft = z.object({
   title: name, description: z.string(), dueDate: z.union([date, z.literal('')]), dueTime: time, timezone,
-  priority: z.enum(['low', 'medium', 'high']), status: z.enum(['todo', 'in-progress', 'completed']),
+  priority: z.enum(['none', 'low', 'medium', 'high']), status: z.enum(['todo', 'in-progress', 'completed']),
   category: z.string(), tags: z.array(z.string()), subtasks: z.array(subtaskDraft),
 }).passthrough().refine((value) => !value.dueTime || !!value.dueDate, 'A time requires a date')
 const reminder = z.object({
@@ -32,7 +32,7 @@ const reminder = z.object({
 }).passthrough()
 const task = z.object({
   id, title: name, description: z.string(), dueDate: z.union([date, z.literal('')]), dueTime: time, timezone,
-  priority: z.enum(['low', 'medium', 'high']), status: z.enum(['todo', 'in-progress', 'completed']),
+  priority: z.enum(['none', 'low', 'medium', 'high']), status: z.enum(['todo', 'in-progress', 'completed']),
   categoryId: z.string(), category: z.string(), tagIds: z.array(id), tags: z.array(z.string()),
   createdAt: instant, updatedAt: instant, completedAt: instant.nullable(),
   seriesId: id.optional(), rootId: id.optional(), occurrenceKey: date.optional(),
@@ -70,7 +70,7 @@ const habitEntry = z.object({
   id, habitId: id, date, value: z.number().finite().nonnegative(), updatedAt: instant,
 }).passthrough()
 const backupSchema = z.object({
-  format: z.literal('life-dashboard-backup'), formatVersion: z.literal(1), databaseVersion: z.literal(5), exportedAt: instant,
+  format: z.literal('life-dashboard-backup'), formatVersion: z.literal(1), databaseVersion: z.union([z.literal(5), z.literal(6)]), exportedAt: instant,
   data: z.object({
     settings: z.array(z.object({ id: z.literal('settings'), timezone, theme: z.enum(['light', 'dark']), weekStartsOn: z.enum(['monday', 'sunday']) }).passthrough()).length(1),
     tasks: z.array(task), taskSeries: z.array(series), subtasks: z.array(subtask),
@@ -100,6 +100,11 @@ export function parseBackup(text: string): Backup {
   }
   const backup = parsed.data
   const data = backup.data
+  if (backup.databaseVersion === 5) {
+    for (const item of data.tasks) if (item.priority === 'medium') item.priority = 'none'
+    for (const item of data.taskSeries) if (item.template.priority === 'medium') item.template.priority = 'none'
+    backup.databaseVersion = 6
+  }
   for (const store of stores) assertUnique(data[store].map((item) => item.id), `${store} IDs`)
   const tasks = new Map(data.tasks.map((item) => [item.id, item]))
   const seriesById = new Map(data.taskSeries.map((item) => [item.id, item]))
@@ -147,7 +152,7 @@ export function parseBackup(text: string): Backup {
 }
 
 export async function exportBackup(db: Database): Promise<Backup> {
-  if (db.version !== 5) throw new Error('This database version is not supported for backup.')
+  if (db.version !== 6) throw new Error('This database version is not supported for backup.')
   const tx = db.transaction(stores, 'readonly')
   const [settings, tasks, taskSeries, subtasks, categories, tags, habits, habitSchedules, habitDays, habitEntries] = await Promise.all([
     tx.objectStore('settings').getAll(), tx.objectStore('tasks').getAll(), tx.objectStore('taskSeries').getAll(),
@@ -163,7 +168,7 @@ export async function exportBackup(db: Database): Promise<Backup> {
 }
 
 export async function restoreBackup(db: Database, backup: Backup): Promise<void> {
-  if (db.version !== 5) throw new Error('This database version is not supported for restore.')
+  if (db.version !== 6) throw new Error('This database version is not supported for restore.')
   const validated = parseBackup(JSON.stringify(backup))
   const tx = db.transaction(stores, 'readwrite')
   const requests: Promise<unknown>[] = []

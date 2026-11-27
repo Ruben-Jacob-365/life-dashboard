@@ -21,7 +21,7 @@
 2. Update this overview and record each iteration's changes, tests, limitations
    and next step before moving to another phase.
 
-IndexedDB version 5 holds settings, tasks, task series, subtasks, categories,
+IndexedDB version 6 holds settings, tasks, task series, subtasks, categories,
 tags, habits, habit schedule versions, daily snapshots and daily progress.
 Browser data is local to each device; backup and restore are implemented.
 
@@ -308,3 +308,37 @@ Status: **complete; live deployment confirmed by the user**.
   actual file successfully. The production dependency audit found no issues.
 - Deployed and confirmed working by the user. Phase 7 refinements and broader
   testing remain.
+
+## Iteration 22: interface refinements
+
+- The task reminder panel defaults to the current due date and time when first
+  opened, without overwriting existing or manually changed reminders. A
+  date-only task still requires a reminder time.
+- Removed the task and calendar footer notes and shortened the analytics page,
+  retaining the summary labels and empty states.
+- Validation: task tests and the production build passed. An isolated browser
+  check covered defaults, custom and saved reminders, removal, date-only tasks
+  and the simplified page text.
+- Locally implemented; deployment has not been confirmed.
+
+## Iteration 23: task priority
+
+- Added No priority as the default alongside Low, Medium and High, with explicit
+  Medium indicators and priority sorting from High to No priority.
+- On the version 6 upgrade, legacy Medium values become No priority for tasks
+  and recurring templates, as requested. Version 5 backups receive the same
+  conversion on restore; new backups retain explicitly selected Medium values.
+- Validation: all 61 tests and the production build passed. An isolated browser
+  check covered the default, Medium indicator, persistence and clearing.
+  Locally implemented; deployment has not been confirmed.
+
+## Iteration 24: analytics refinement
+
+- Replaced the all-time completed total with this week's completions, kept
+  habit consistency, and added a weekly completed-task breakdown by tag.
+- Added a current overdue snapshot grouped by local calendar days, rather than
+  claiming historical overdue data that was not recorded.
+- Validation: focused analytics tests and the production build passed. An
+  isolated browser check covered populated data, multi-tag and untagged counts,
+  overdue aging, reload persistence and mobile width.
+- Locally implemented; deployment has not been confirmed.

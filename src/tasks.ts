@@ -20,7 +20,7 @@ function cleanDraft(draft: TaskDraft): TaskDraft {
   if (!validTime(draft.dueTime)) throw new Error('Enter a valid due time.')
   if (draft.dueTime && !draft.dueDate) throw new Error('Choose a due date before setting a time.')
   if (!isValidTimezone(draft.timezone)) throw new Error('Enter a valid time zone.')
-  if (!['low', 'medium', 'high'].includes(draft.priority)) throw new Error('Invalid priority.')
+  if (!['none', 'low', 'medium', 'high'].includes(draft.priority)) throw new Error('Invalid priority.')
   if (!['todo', 'in-progress', 'completed'].includes(draft.status)) throw new Error('Invalid status.')
   const tags = [...new Map(draft.tags.map((tag) => tag.trim()).filter(Boolean).map((tag) => [normalizeName(tag), tag])).values()]
   const subtasks = draft.subtasks.map((item) => ({ ...item, title: item.title.trim() }))

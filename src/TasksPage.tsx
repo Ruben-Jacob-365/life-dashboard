@@ -9,7 +9,7 @@ import type { NamedValue, TaskPriority, TaskStatus, TaskWithSubtasks } from './t
 type Filter = 'all' | 'today' | 'upcoming' | 'overdue'
 type Sort = 'due' | 'priority' | 'created'
 
-const priorityWeight: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2 }
+const priorityWeight: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2, none: 3 }
 const statusNames: Record<TaskStatus, string> = { todo: 'To Do', 'in-progress': 'In Progress', completed: 'Completed' }
 
 function message(error: unknown): string {
@@ -246,7 +246,7 @@ export function TasksPage({ db, settings }: { db: Database; settings: Settings }
                       {task.status === 'completed' && <Icon name="check" />}
                     </button>
                     <div className="task-details">
-                      <div className="task-title-row"><h2>{task.title}</h2>{task.priority !== 'medium' && <span className={`priority ${task.priority}`}><Icon name="flag" />{task.priority}</span>}</div>
+                      <div className="task-title-row"><h2>{task.title}</h2>{task.priority !== 'none' && <span className={`priority ${task.priority}`}><Icon name="flag" />{task.priority}</span>}</div>
                       {task.description && <p className="task-description">{task.description}</p>}
                       <div className="task-meta">
                         {task.status !== 'todo' && <span>{statusNames[task.status]}</span>}
@@ -313,7 +313,6 @@ export function TasksPage({ db, settings }: { db: Database; settings: Settings }
                 </>
               })()
       )}
-      <p className="task-hint">Recurring tasks show missed occurrences and at least the next 90 days, with one upcoming occurrence where possible. Browsing the calendar may add later occurrences.</p>
     </section>
   )
 }

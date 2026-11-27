@@ -178,6 +178,5 @@ export function CalendarPage({ db, settings }: { db: Database; settings: Setting
           })}</ul>}
       </section>
     </>}
-    <p className="task-hint">Counts show unfinished tasks due each day, not occupied hours.</p>
   </section>
 }

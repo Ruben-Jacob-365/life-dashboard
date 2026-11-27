@@ -85,7 +85,7 @@ display snapshots. Task category fields and dictionary entries remain stored
 for compatibility, but the task interface uses tags instead. Habit definitions,
 schedule versions, daily occurrence snapshots and daily progress records have
 their own stores. The task-related rows below describe logical entities, not
-additional physical stores. Dashboard analytics and backup remain proposed.
+additional physical stores. Backup remains proposed.
 
 The user chose task-attached reminders instead of a separate reminder module.
 An optional reminder is stored on the individual task record as an instant,
@@ -98,7 +98,7 @@ occupied hours. Completed tasks stay visible and undated tasks are excluded.
 
 | Store | Key fields | Relationships / indexes |
 | --- | --- | --- |
-| `settings` | singleton ID, IANA timezone, theme, notification preferences | One local configuration per database. |
+| `settings` | singleton ID, legacy IANA timezone, theme, week start | One local configuration per database; runtime time zone comes from the device. |
 | `categories` | ID, name, optional color, scope | Legacy task references retained for compatibility. |
 | `tags` | ID, name | Reusable task tags; normalized names are unique. |
 | `tasks` | ID, title, description, due date, optional due time, priority, status, category ID, tag IDs, recurrence series ID, timestamps | Index status, due date, category and creation time. A non-recurring task is its own record. |
@@ -149,14 +149,15 @@ tag unassigns it without deleting the items.
   Completed items are not overdue. Past-due reminders remain visible until
   dismissed or snoozed.
 - Validation rejects empty titles, invalid dates and invalid schedules.
-- Use the user's configured IANA timezone for scheduling, date boundaries,
-  the dashboard and analytics. Store a schedule's zone and local wall time,
-  plus resolved instants for occurrences. When a daylight-saving transition
-  makes a wall time nonexistent, move it forward by the gap; for an ambiguous
-  time, use the earlier instant. Surface this policy in settings and forms.
-  Timezone changes require an explicit choice and preview: retain existing
-  future instants or retain local wall times under the new zone. Historical
-  occurrence snapshots and their original zones remain unchanged.
+- Detect the browser's device IANA time zone at startup, on focus/visibility
+  changes and periodically while open; report detection failures. Use it for
+  new schedules, date boundaries, the dashboard and analytics. Existing timed
+  tasks and reminders preserve their instants as the device zone changes;
+  recurring schedules retain their original zone and date-only tasks retain
+  their calendar dates. Historical occurrence snapshots are not rewritten.
+  When a daylight-saving transition makes a wall time nonexistent, move it
+  forward by the gap; for an ambiguous time, use the earlier instant. If the
+  device zone changes while a task editor is open, require it to be reopened.
 
 ### Habits
 
@@ -208,24 +209,28 @@ prevent a browser alert. The pending reminder remains visible in the app until
 dismissed or snoozed. Dismiss applies
 to the task; snooze moves its reminder ten minutes forward. Reminders on
 recurring occurrences are independent, and completed tasks dismiss their
-reminder. Reminders preserve their instant when the configured time zone changes.
+reminder. Reminders preserve their instant when the device time zone changes.
 Notifications are not proof that the user saw them.
 
 ## 6. Dashboard and analytics
 
 Queries read IndexedDB records and materialized occurrences, then aggregate in
-the configured timezone. Dashboard cards count pending and overdue tasks,
-upcoming non-dismissed reminders and today's habit progress. The schedule
-merges timed tasks and reminders chronologically and identifies date-only items
-separately. Upcoming lists and the
-weekly summary use explicit date ranges displayed in the UI.
+the device time zone. Pending tasks include overdue or undated tasks and
+those due today through six days ahead; reminders include missed and pending
+reminders through the same date. The schedule merges timed tasks and reminders
+chronologically; date-only tasks appear separately. Today's habit checklist
+includes active weekly opportunities, which are optional on any given day.
 
-Analytics uses actual completion timestamps and occurrence history: daily,
-weekly and monthly task completions; completed versus pending tasks; historical
-activity; habit streaks and consistency. Define chart date ranges and
-denominators in the UI. Recurring instances count individually, while templates
-do not. Empty datasets produce useful empty states, not fabricated charts.
-Changes trigger refresh only after a successful transaction.
+Analytics groups currently completed task occurrences by completion timestamp:
+the last seven days, eight configured weeks and six months. Reopening or
+deleting a task removes it from these counts because the database does not
+retain a separate task completion event history. The completed total is
+all-time; the pending total uses the actionable seven-day definition above.
+Habit activity counts completed daily records including archived history;
+consistency and streaks reuse the habit period calculations. The current week
+and month are partial. Recurring instances count individually, not templates.
+Empty datasets show empty states. Successful changes trigger refresh and
+cross-tab notification; failed refreshes show an error and do not invent data.
 
 ## 7. Backup, recovery and security
 
@@ -251,7 +256,7 @@ Stop after each phase for its tests and record results and deviations in
 `progress.md` before continuing.
 
 1. **Foundation:** Vite/TypeScript setup, IndexedDB schema and migrations,
-   repository primitives, timezone settings, responsive navigation, PWA shell
+   repository primitives, device time-zone detection, responsive navigation, PWA shell
    and GitHub Pages deployment configuration. Test reload persistence,
    migrations, offline shell, base-path navigation and failure handling.
 2. **Tasks:** CRUD, categories/tags, subtasks, recurrence, overdue filters and

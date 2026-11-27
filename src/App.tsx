@@ -1,13 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { getOrCreateSettings, isValidTimezone, openDatabase, type Database, type Settings } from './database'
-import { displayedDue, isFutureTask } from './task-date'
-import { listTasks, saveSettingsWithTasks } from './tasks'
+import { deviceTimezone, getOrCreateSettings, openDatabase, saveSettings, type Database, type Settings } from './database'
 import { TasksPage } from './TasksPage'
 import { TaskAlerts } from './TaskAlerts'
 import { CalendarPage } from './CalendarPage'
 import { HabitsPage } from './HabitsPage'
+import { AnalyticsPage, DashboardPage } from './InsightsPages'
 import { Icon } from './Icon'
-import type { TaskWithSubtasks } from './task-types'
 
 const pages = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', phase: 6 },
@@ -34,7 +32,9 @@ export function App() {
   const [db, setDb] = useState<Database>()
   const [settings, setSettings] = useState<Settings>()
   const [error, setError] = useState('')
+  const [timezoneError, setTimezoneError] = useState('')
   const [notice, setNotice] = useState('')
+  const [newHabit, setNewHabit] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -43,10 +43,26 @@ export function App() {
     const handleHash = () => setPage(currentPage())
     window.addEventListener('hashchange', handleHash)
 
+    const refreshTimezone = () => {
+      try {
+        const timezone = deviceTimezone()
+        if (active) {
+          setTimezoneError('')
+          setSettings((current) => current && current.timezone !== timezone ? { ...current, timezone } : current)
+        }
+      } catch (reason) {
+        if (active) setTimezoneError(`Could not detect the device time zone: ${errorMessage(reason)} Dates and times may be out of date.`)
+      }
+    }
+    window.addEventListener('focus', refreshTimezone)
+    document.addEventListener('visibilitychange', refreshTimezone)
+    const timer = window.setInterval(refreshTimezone, 60_000)
+
     channel?.addEventListener('message', () => {
       if (connection) {
         getOrCreateSettings(connection).then((value) => {
-          if (active) setSettings(value)
+          const timezone = deviceTimezone()
+          if (active) setSettings({ ...value, timezone })
         }).catch((reason: unknown) => {
           if (active) setError(`Could not refresh settings: ${errorMessage(reason)}`)
         })
@@ -62,15 +78,16 @@ export function App() {
         return
       }
       const value = await getOrCreateSettings(opened)
+      const timezone = deviceTimezone()
       if (active) {
         setDb(opened)
-        setSettings(value)
+        setSettings({ ...value, timezone })
       } else {
         opened.close()
       }
     }).catch((reason: unknown) => {
       connection?.close()
-      if (active) setError(`Could not open local storage: ${errorMessage(reason)}`)
+      if (active) setError(`Could not open workspace: ${errorMessage(reason)}`)
     })
 
     return () => {
@@ -78,6 +95,9 @@ export function App() {
       connection?.close()
       channel?.close()
       window.removeEventListener('hashchange', handleHash)
+      window.removeEventListener('focus', refreshTimezone)
+      document.removeEventListener('visibilitychange', refreshTimezone)
+      window.clearInterval(timer)
     }
   }, [])
 
@@ -85,31 +105,23 @@ export function App() {
     if (settings) document.documentElement.dataset.theme = settings.theme
   }, [settings])
 
-  async function updateSettings(next: Settings, mode: 'instant' | 'wall') {
+  async function updateSettings(next: Settings) {
     if (!db) return
     try {
-      await saveSettingsWithTasks(db, next, mode)
-      setSettings(next)
+      const updated = { ...next, timezone: deviceTimezone() }
+      await saveSettings(db, updated)
+      setSettings(updated)
       setError('')
       setNotice('Settings saved on this device.')
       if (typeof BroadcastChannel !== 'undefined') {
         const channel = new BroadcastChannel('life-dashboard-settings')
         channel.postMessage('changed')
         channel.close()
-        const tasksChannel = new BroadcastChannel('life-dashboard-tasks')
-        tasksChannel.postMessage('changed')
-        tasksChannel.close()
       }
     } catch (reason) {
       setError(`Could not save settings: ${errorMessage(reason)}`)
     }
   }
-
-  const selected = pages.find((item) => item.id === page)!
-  const date = settings && new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'full',
-    timeZone: settings.timezone,
-  }).format(new Date())
 
   return (
     <div className="app">
@@ -132,33 +144,22 @@ export function App() {
       <main className="main">
         <div className="content">
           {error && <div role="alert" className="alert error">{error}</div>}
+          {timezoneError && <div role="alert" className="alert error">{timezoneError}</div>}
           {notice && <div role="status" className="alert success">{notice}<button className="close" onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
           {db && <TaskAlerts db={db} />}
           {!settings && !error && <p role="status">Opening your local workspace…</p>}
           {settings && (
             page === 'settings' && db
-              ? <SettingsPage db={db} settings={settings} onSave={updateSettings} />
+              ? <SettingsPage settings={settings} onSave={updateSettings} />
               : page === 'tasks' && db
               ? <TasksPage db={db} settings={settings} />
               : page === 'events' && db
               ? <CalendarPage db={db} settings={settings} />
               : page === 'habits' && db
-              ? <HabitsPage db={db} settings={settings} />
-              : <section>
-                  {page === 'dashboard' && <div className="eyebrow">{date}</div>}
-                  <h1>{page === 'dashboard' ? 'Welcome back' : selected.label}</h1>
-                  <p className="subtitle">{page === 'dashboard' ? 'A little more clarity, one day at a time.' : `Your ${selected.label.toLowerCase()} will live here.`}</p>
-                  <div className="welcome-card">
-                    <div className="card-icon"><Icon name={selected.icon} /></div>
-                    <div>
-                      <span className="pill">PHASE {selected.phase}</span>
-                      <h2>{page === 'dashboard' ? 'Your dashboard is taking shape' : `${selected.label} is coming soon`}</h2>
-                      <p>This section will be built and tested in phase {selected.phase}. There is no sample or placeholder activity data.</p>
-                      <a className="text-link" href="#tasks">Go to tasks <span aria-hidden="true">→</span></a>
-                    </div>
-                  </div>
-                  <div className="foundation-note"><strong>A thoughtful foundation.</strong> The app shell, local storage and deployment setup come first. Your personal data features will follow in stages.</div>
-                </section>
+              ? <HabitsPage db={db} settings={settings} startCreating={newHabit} onCreateStarted={() => setNewHabit(false)} />
+              : page === 'analytics' && db
+              ? <AnalyticsPage db={db} settings={settings} />
+              : db && <DashboardPage db={db} settings={settings} onNewHabit={() => { setNewHabit(true); window.location.hash = '#habits' }} />
           )}
         </div>
       </main>
@@ -166,44 +167,20 @@ export function App() {
   )
 }
 
-function SettingsPage({ db, settings, onSave }: { db: Database; settings: Settings; onSave: (settings: Settings, mode: 'instant' | 'wall') => Promise<void> }) {
+function SettingsPage({ settings, onSave }: { settings: Settings; onSave: (settings: Settings) => Promise<void> }) {
   const [draft, setDraft] = useState(settings)
-  const [validation, setValidation] = useState('')
   const [storageMessage, setStorageMessage] = useState('')
   const [saving, setSaving] = useState(false)
-  const [timezoneMode, setTimezoneMode] = useState<'' | 'instant' | 'wall'>('')
-  const [previewTask, setPreviewTask] = useState<TaskWithSubtasks>()
-  const [previewError, setPreviewError] = useState('')
 
   useEffect(() => {
-    setDraft(settings)
-    setTimezoneMode('')
-  }, [settings])
-  useEffect(() => {
-    let active = true
-    listTasks(db).then((tasks) => {
-      if (active) setPreviewTask(tasks.find((task) => task.status !== 'completed' && isFutureTask(task, new Date().toISOString(), settings.timezone)))
-    }).catch((reason: unknown) => {
-      if (active) setPreviewError(`Could not load time zone preview: ${errorMessage(reason)}`)
-    })
-    return () => { active = false }
-  }, [db, settings])
+    setDraft((current) => ({ ...current, theme: settings.theme, weekStartsOn: settings.weekStartsOn }))
+  }, [settings.theme, settings.weekStartsOn])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const timezone = draft.timezone.trim()
-    if (!timezone || !isValidTimezone(timezone)) {
-      setValidation('Enter a valid IANA time zone, such as Asia/Kolkata.')
-      return
-    }
-    if (timezone !== settings.timezone && !timezoneMode) {
-      setValidation('Choose how to handle future tasks when changing time zones.')
-      return
-    }
-    setValidation('')
     setSaving(true)
     try {
-      await onSave({ ...draft, timezone }, timezoneMode || 'instant')
+      await onSave(draft)
     } finally {
       setSaving(false)
     }
@@ -231,27 +208,6 @@ function SettingsPage({ db, settings, onSave }: { db: Database; settings: Settin
       <form className="settings-card" autoComplete="off" onSubmit={submit}>
         <h2>Preferences</h2>
         <p>These settings are stored in this browser on this device.</p>
-        <label htmlFor="timezone">Time zone</label>
-        <input id="timezone" autoComplete="off" autoCorrect="off" spellCheck={false} value={draft.timezone} onChange={(event) => setDraft({ ...draft, timezone: event.target.value })} aria-describedby="timezone-help" />
-        <small id="timezone-help">Use an IANA time zone, for example Asia/Kolkata or America/New_York.</small>
-        {draft.timezone.trim() !== settings.timezone && isValidTimezone(draft.timezone.trim()) && (
-          <fieldset className="timezone-choice">
-            <legend>For future tasks, choose what to keep</legend>
-            <label><input type="radio" name="timezone-mode" checked={timezoneMode === 'instant'} onChange={() => setTimezoneMode('instant')} /> The same instants (local times may change)</label>
-            <label><input type="radio" name="timezone-mode" checked={timezoneMode === 'wall'} onChange={() => setTimezoneMode('wall')} /> The same local dates and times (instants may change)</label>
-            {previewError && <p role="alert" className="validation">{previewError}</p>}
-            {previewTask ? (() => {
-              const oldDue = displayedDue(previewTask, settings.timezone)
-              const newDue = timezoneMode === 'instant'
-                ? displayedDue(previewTask, draft.timezone.trim())
-                : displayedDue({ dueDate: oldDue.date, dueTime: oldDue.time, timezone: draft.timezone.trim() }, draft.timezone.trim())
-              return <small>Example: {previewTask.title}: {oldDue.date} {oldDue.time || '(all day)'} in {settings.timezone}
-                {timezoneMode && <> → {newDue.date} {newDue.time || '(all day)'} in {draft.timezone.trim()}</>}.</small>
-            })() : <small>No future task is available to preview.</small>}
-            <small>Past and completed occurrences are preserved. Recurring schedules retain their original zone when keeping instants.</small>
-          </fieldset>
-        )}
-        {validation && <p role="alert" className="validation">{validation}</p>}
         <label htmlFor="theme">Appearance</label>
         <select id="theme" value={draft.theme} onChange={(event) => setDraft({ ...draft, theme: event.target.value as Settings['theme'] })}>
           <option value="light">Light</option><option value="dark">Dark</option>

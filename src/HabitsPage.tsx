@@ -66,7 +66,7 @@ function heatLevel(day: HabitView['days'][number] | undefined): number {
   return day.value / day.targetAmount >= 0.5 ? 2 : 1
 }
 
-export function HabitsPage({ db, settings }: { db: Database; settings: Settings }) {
+export function HabitsPage({ db, settings, startCreating = false, onCreateStarted }: { db: Database; settings: Settings; startCreating?: boolean; onCreateStarted?: () => void }) {
   const today = localDate(settings.timezone)
   const [habits, setHabits] = useState<HabitView[]>([])
   const [loading, setLoading] = useState(true)
@@ -77,7 +77,7 @@ export function HabitsPage({ db, settings }: { db: Database; settings: Settings 
   const [selectedDate, setSelectedDate] = useState(today)
   const [calendarMode, setCalendarMode] = useState<'month' | 'week'>('month')
   const [busy, setBusy] = useState(false)
-  const [editorOpen, setEditorOpen] = useState(false)
+  const [editorOpen, setEditorOpen] = useState(startCreating)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<HabitDraft>(() => emptyDraft(today))
   const [formError, setFormError] = useState('')
@@ -90,6 +90,9 @@ export function HabitsPage({ db, settings }: { db: Database; settings: Settings 
   const dialogRef = useRef<HTMLDialogElement>(null)
   const backRef = useRef<HTMLButtonElement>(null)
   const previousToday = useRef(today)
+  useEffect(() => {
+    if (startCreating) onCreateStarted?.()
+  }, [startCreating, onCreateStarted])
   useEffect(() => {
     const dialog = dialogRef.current
     if (editorOpen && dialog && !dialog.open) dialog.showModal()

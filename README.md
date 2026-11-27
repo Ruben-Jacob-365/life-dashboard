@@ -2,12 +2,31 @@
 
 A private, local-first personal dashboard. The app includes task management,
 optional task reminders, a task calendar and habit tracking. Dashboard
-analytics and backup are not implemented yet.
+and analytics summarize those records. Backup is not implemented yet.
 See [architecture.md](architecture.md) and [progress.md](progress.md).
 
 The app requests that browsers and keyboards disable autocomplete and text
 correction in editable fields. Some mobile keyboards may ignore these
 requests; their suggestion settings are controlled by the device.
+
+## Dashboard and analytics
+
+The dashboard shows today's timed tasks and reminders, unfinished tasks,
+active habit checklist, missed and upcoming reminders, upcoming tasks and this
+week's activity. Create tasks and habits directly from the dashboard. Pending
+tasks include overdue and undated tasks and those due from today through six
+days ahead. Reminders include missed reminders and those in the same seven-day
+window. Active weekly habits are available each day but are optional on any
+individual day.
+
+Analytics shows daily activity for seven days, task completions for eight weeks
+and six months, and habit consistency and streaks. Task trends count currently
+completed occurrences by their completion date: reopening or deleting a task
+removes it from the historical counts. The completed total is all-time, while
+the pending total uses the dashboard's seven-day definition. Habit activity
+includes archived history; habit consistency uses completed eligible periods
+divided by eligible periods. Dates use the device's time zone and configured week start.
+The current week and month are partial.
 
 ## Tasks
 
@@ -34,13 +53,15 @@ the task dismisses its reminder. Enable browser notifications when prompted in
 the app. Notifications require HTTPS or localhost and browser permission.
 This serverless PWA cannot reliably alert while closed, asleep or suspended;
 missed reminders appear when the app is opened again. Reminders are stored as
-instants and keep the same instant if the configured time zone changes.
+instants and keep the same instant if the device time zone changes.
 
-Timed tasks use the configured time zone. A date-only task becomes overdue
+The app automatically uses the browser's device time zone; no manual setting
+is needed. It checks for changes when the app regains focus and periodically
+while open. Existing timed tasks keep the same instant when the device zone
+changes, so their displayed local times may change. Recurring schedules retain
+their original zone. A date-only task keeps its calendar date and becomes overdue
 after its local day ends; a timed task becomes overdue after its due instant.
-Changing time zones requires choosing whether to preserve future instants or
-local times. Monthly schedules use the last day when the anchor day does not
-exist in a month.
+Monthly schedules use the last day when the anchor day does not exist in a month.
 
 ## Calendar
 
@@ -90,7 +111,7 @@ the next available date. A weekly schedule change can split the current week
 into separate periods; each partial period is counted separately. Names and
 notes can be changed without splitting a period. If a time-zone or clock change
 moves the local date backward, new schedules wait until after the latest
-already-scheduled snapshot. Habit dates follow the configured time zone.
+already-scheduled snapshot. Habit dates follow the device time zone.
 
 ## Run locally
 

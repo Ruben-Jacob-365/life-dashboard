@@ -2,9 +2,10 @@ import 'fake-indexeddb/auto'
 import { deleteDB, openDB } from 'idb'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getOrCreateSettings, openDatabase } from './database'
-import { displayedDue, formatDueDate, isFutureTask, isOverdue, nextOccurrence } from './task-date'
+import { displayedDue, dueInstant, formatDueDate, isFutureTask, isOverdue, nextOccurrence } from './task-date'
 import { createTask, deleteTask, editFutureSeries, listTasks, reconcileTasks, saveSettingsWithTasks, updateTask } from './tasks'
 import { sortAndFilter } from './TasksPage'
+import { taskDraftForSave } from './TaskEditor'
 import type { TaskDraft } from './task-types'
 
 const now = '2026-03-01T12:00:00Z'
@@ -42,6 +43,24 @@ describe('readable due dates', () => {
 })
 
 describe('task persistence and recurrence', () => {
+  it('preserves an unchanged task instant when editing across a repeated local time', async () => {
+    const db = await openDatabase()
+    try {
+      await createTask(db, draft({ dueDate: '2026-11-01', dueTime: '06:30', timezone: 'UTC' }), null, now)
+      const task = (await listTasks(db))[0]!
+      const shown = displayedDue(task, 'America/New_York')
+      expect(shown).toEqual({ date: '2026-11-01', time: '01:30' })
+      const editorDraft = { ...task, dueDate: shown.date, dueTime: shown.time, timezone: 'America/New_York', title: 'Updated' }
+      await updateTask(db, task.id, taskDraftForSave({ kind: 'task', task }, editorDraft, shown), now)
+      expect(dueInstant((await listTasks(db))[0]!).toString()).toBe('2026-11-01T06:30:00Z')
+      const changed = taskDraftForSave({ kind: 'task', task }, { ...editorDraft, dueTime: '02:30' }, shown)
+      expect(changed.timezone).toBe('America/New_York')
+      expect(changed.dueTime).toBe('02:30')
+    } finally {
+      db.close()
+    }
+  })
+
   it('filters active and completed tasks by normalized tag alongside date filters', async () => {
     const db = await openDatabase()
     await createTask(db, draft({ title: 'Work today', tags: [' Work '] }), null, now)

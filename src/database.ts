@@ -105,6 +105,14 @@ export function isValidTimezone(timezone: string): boolean {
   }
 }
 
+export function deviceTimezone(): string {
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  if (!timezone || !isValidTimezone(timezone)) {
+    throw new Error('Your browser did not provide a valid device time zone.')
+  }
+  return timezone
+}
+
 export async function getOrCreateSettings(db: Database): Promise<Settings> {
   const tx = db.transaction('settings', 'readwrite')
   const existing = await tx.store.get('settings')
@@ -112,11 +120,7 @@ export async function getOrCreateSettings(db: Database): Promise<Settings> {
     await tx.done
     return existing
   }
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  if (!timezone || !isValidTimezone(timezone)) {
-    await tx.done
-    throw new Error('Your browser did not provide a valid time zone.')
-  }
+  const timezone = deviceTimezone()
   const settings: Settings = { id: 'settings', timezone, theme: 'light', weekStartsOn: 'monday' }
   await tx.store.add(settings)
   await tx.done

@@ -36,6 +36,13 @@ function initialDraft(editor: TaskEditorTarget, timezone: string): TaskDraft {
   return { ...source, dueDate: due.date, dueTime: due.time, timezone, subtasks: source.subtasks.map((item) => ({ ...item })) }
 }
 
+export function taskDraftForSave(editor: TaskEditorTarget, draft: TaskDraft, initialDue: { date: string; time: string }): TaskDraft {
+  if (editor.kind === 'task' && draft.dueDate === initialDue.date && draft.dueTime === initialDue.time) {
+    return { ...draft, dueDate: editor.task.dueDate, dueTime: editor.task.dueTime, timezone: editor.task.timezone }
+  }
+  return draft
+}
+
 export function TaskEditor({ editor, timezone, suggestions, busy, error, onClearError, onCancel, onSubmit }: {
   editor: TaskEditorTarget
   timezone: string
@@ -49,13 +56,15 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
   const dialog = useRef<HTMLDialogElement>(null)
   const titleInput = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<TaskDraft>(() => initialDraft(editor, timezone))
+  const [editorTimezone] = useState(timezone)
+  const initialDue = useRef({ date: draft.dueDate, time: draft.dueTime })
   const [tagsText, setTagsText] = useState(() => initialDraft(editor, timezone).tags.join(', '))
   const [frequency, setFrequency] = useState<TaskFrequency | 'none'>(editor.kind === 'future' ? editor.series.frequency : 'none')
   const [subtaskTitle, setSubtaskTitle] = useState('')
   const [panel, setPanel] = useState<Panel>()
   const initialReminder = useRef((() => {
     if (editor.kind !== 'task' || !editor.task.reminder) return { date: '', time: '' }
-    const local = Temporal.Instant.from(editor.task.reminder.scheduledAt).toZonedDateTimeISO(timezone)
+    const local = Temporal.Instant.from(editor.task.reminder.scheduledAt).toZonedDateTimeISO(editorTimezone)
     return { date: local.toPlainDate().toString(), time: local.toPlainTime().toString({ smallestUnit: 'minute' }) }
   })())
   const [reminderDate, setReminderDate] = useState(initialReminder.current.date)
@@ -75,9 +84,11 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (editorTimezone !== timezone) return
     const changed = reminderDate !== initialReminder.current.date || reminderTime !== initialReminder.current.time
-    const reminder = !changed ? undefined : !reminderDate && !reminderTime ? null : { date: reminderDate, time: reminderTime, timezone }
-    void onSubmit({ ...draft, tags: tagsText.split(',').map((tag) => tag.trim()).filter(Boolean) }, frequency === 'none' ? null : frequency, reminder)
+    const reminder = !changed ? undefined : !reminderDate && !reminderTime ? null : { date: reminderDate, time: reminderTime, timezone: editorTimezone }
+    const value = taskDraftForSave(editor, draft, initialDue.current)
+    void onSubmit({ ...value, tags: tagsText.split(',').map((tag) => tag.trim()).filter(Boolean) }, frequency === 'none' ? null : frequency, reminder)
   }
 
   function addSubtask() {
@@ -112,19 +123,20 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
         <input ref={titleInput} id="quick-title" className="quick-title" autoComplete="off" autoCorrect="off" spellCheck={false} required maxLength={200} placeholder="What would you like to do?"
           value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
         {error && <div role="alert" className="quick-error">{error}</div>}
+        {editorTimezone !== timezone && <div role="alert" className="quick-error">Your device's time zone changed. Close and reopen this editor before saving.</div>}
         {panel && <div className="quick-panel">
           {panel === 'date' && <>
             <div className="quick-panel-title">When is it due?</div>
             <div className="quick-date-presets">
-              <button type="button" onClick={() => setDraft({ ...draft, dueDate: localDate(timezone) })}>Today</button>
-              <button type="button" onClick={() => setDraft({ ...draft, dueDate: addDays(localDate(timezone), 1) })}>Tomorrow</button>
+              <button type="button" onClick={() => setDraft({ ...draft, dueDate: localDate(editorTimezone) })}>Today</button>
+              <button type="button" onClick={() => setDraft({ ...draft, dueDate: addDays(localDate(editorTimezone), 1) })}>Tomorrow</button>
               <button type="button" onClick={() => setDraft({ ...draft, dueDate: '', dueTime: '' })}>No date</button>
             </div>
             <div className="quick-field-row">
               <label>Due date<input type="date" value={draft.dueDate} onChange={(event) => setDraft({ ...draft, dueDate: event.target.value })} /></label>
               <label>Time <span>optional</span><input type="time" value={draft.dueTime} onChange={(event) => setDraft({ ...draft, dueTime: event.target.value })} /></label>
             </div>
-            <p className="quick-help">Times use {timezone}. Daylight-saving gaps move forward; repeated times use the earlier instant.</p>
+            <p className="quick-help">Daylight-saving gaps move forward; repeated times use the earlier instant.</p>
           </>}
           {panel === 'reminder' && <>
             <div className="quick-panel-title">Task reminder</div>
@@ -133,7 +145,7 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
               <label>Reminder time<input type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} /></label>
             </div>
             <button type="button" className="quick-small-button" onClick={() => { setReminderDate(''); setReminderTime('') }}>Remove reminder</button>
-            <p className="quick-help">Uses {timezone}. Alerts work while the app is open; missed reminders appear when you return. For recurring tasks, set a reminder on an individual occurrence.</p>
+            <p className="quick-help">Alerts work while the app is open; missed reminders appear when you return. For recurring tasks, set a reminder on an individual occurrence.</p>
             {editor.kind === 'task' && editor.task.reminder?.state === 'dismissed' && <p className="quick-help">This reminder was dismissed. Change its date or time to set a new one.</p>}
           </>}
           {panel === 'priority' && <>
@@ -206,7 +218,7 @@ export function TaskEditor({ editor, timezone, suggestions, busy, error, onClear
                 className={`quick-tool${panel === tool.id ? ' active' : ''}${selected[tool.id] ? ' selected' : ''}`}
                 onClick={() => setPanel(panel === tool.id ? undefined : tool.id)}><Icon name={tool.icon} /></button>)}
           </div>
-          <button className="quick-submit" type="submit" disabled={busy}>{busy ? 'Saving…' : editor.kind === 'new' ? 'Add task' : 'Save changes'}</button>
+          <button className="quick-submit" type="submit" disabled={busy || editorTimezone !== timezone}>{busy ? 'Saving…' : editor.kind === 'new' ? 'Add task' : 'Save changes'}</button>
         </div>
       </form>
     </dialog>

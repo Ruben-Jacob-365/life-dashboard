@@ -313,7 +313,7 @@ export function TasksPage({ db, settings }: { db: Database; settings: Settings }
                 </>
               })()
       )}
-      <p className="task-hint">Recurring tasks show missed occurrences and at least the next 90 days, with one upcoming occurrence where possible. Browsing the calendar may add later occurrences. Times use {settings.timezone}.</p>
+      <p className="task-hint">Recurring tasks show missed occurrences and at least the next 90 days, with one upcoming occurrence where possible. Browsing the calendar may add later occurrences.</p>
     </section>
   )
 }

@@ -7,19 +7,18 @@
 | 1 | Foundation, IndexedDB, navigation, PWA and GitHub Pages | Complete; user confirmed the live deployment works. |
 | 2 | Task management | Complete; user confirmed the live deployment works. |
 | 3 | Task reminders and notifications | Complete; user confirmed deployment. |
-| 4 | Task calendar | Implemented and tested locally; not deployed. |
-| 5 | Habit tracking and history | Implemented and tested locally; deployment not yet confirmed. |
-| 6 | Dashboard and analytics | Not started. |
+| 4 | Task calendar | Complete; user confirmed deployment. |
+| 5 | Habit tracking and history | Complete; user confirmed deployment. |
+| 6 | Dashboard and analytics | Implemented and tested locally; deployment not yet confirmed. |
 | 7 | Backup, responsive refinement, accessibility and broader testing | Not started. |
 
 ## Handoff: what to do next
 
-1. Deploy and verify the calendar and habit changes if desired; deployment of
-   these phases has not been confirmed. Earlier task reminders were deployed.
-2. Next is Phase 6: the unified dashboard and analytics. A static PWA cannot
-   guarantee notification delivery when closed; missed task reminders remain
-   visible. See [architecture.md](architecture.md).
-3. Update this overview and record each iteration's changes, tests, limitations
+1. Deploy and verify Phase 6 if desired. Next is Phase 7: backup, responsive
+   refinement, accessibility and broader testing. A static PWA cannot guarantee
+   notification delivery when closed; missed task reminders remain visible.
+   See [architecture.md](architecture.md).
+2. Update this overview and record each iteration's changes, tests, limitations
    and next step before moving to another phase.
 
 IndexedDB version 5 holds settings, tasks, task series, subtasks, categories,
@@ -253,4 +252,39 @@ Status: **complete; live deployment confirmed by the user**.
   positioning unchanged and long popup contents scrollable on short screens.
 - Validation: production build and isolated browser checks of mobile, short
   viewport and desktop dialog positioning.
+- Locally implemented; deployment has not been confirmed.
+
+## Deployment confirmation
+
+- The user confirmed the latest deployment succeeded, including the calendar,
+  habits and mobile refinements through iteration 18.
+
+## Iteration 19: dashboard and analytics
+
+- Added the dashboard with actionable pending and overdue task counts, today's
+  chronological schedule, task and habit checklists, reminders, upcoming tasks,
+  weekly activity and direct task/habit creation.
+- Added daily, weekly and monthly activity charts, task totals, habit
+  consistency and streaks, with empty and error states and cross-tab refresh.
+- Per user choice, pending means overdue, undated or due today through six days
+  ahead. Task completion trends use currently completed records: reopening or
+  deleting a task removes it from the counts. No completion-event history was
+  added. Recurring occurrences count individually.
+- Validation: 51 automated tests and the production build passed. Isolated
+  browser checks covered creation, completion, amount caps, persistence,
+  cross-tab updates, mobile layouts and dark theme.
+- Locally implemented; deployment has not been confirmed. Phase 7 is next.
+
+## Iteration 20: automatic device time zone
+
+- Removed the manual time-zone setting and now detect the device zone at
+  startup, on focus/visibility changes and periodically while open.
+- Existing timed tasks and reminders retain their instants; recurring schedules
+  retain their original zone and date-only tasks retain their calendar dates.
+  Existing stored records are not rewritten when the device zone changes.
+- Preserve unchanged due instants when editing across an ambiguous DST hour;
+  require reopening a task editor if the device zone changes while it is open.
+- Validation: 53 tests and the production build passed. Isolated browser checks
+  changed the detected zone, verified task times and saved preferences, checked
+  the editor warning, and confirmed the manual setting is absent.
 - Locally implemented; deployment has not been confirmed.
